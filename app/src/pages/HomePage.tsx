@@ -1,7 +1,34 @@
 import { Link } from 'react-router-dom';
+import { useRef, useState, useEffect } from 'react';
 import { profile as defaultProfile } from '../content/defaultContent';
 import type { RuntimeConfig, ProfileContent } from '../config/types';
 import { playHoverSound, playClickSound } from '../lib/sound';
+
+// Reusable Intersection Observer Scroll Reveal component
+function ScrollReveal({ children, className = '' }: { children: React.ReactNode; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        setVisible(true);
+        observer.unobserve(entry.target);
+      }
+    }, { threshold: 0.1 });
+
+    if (ref.current) {
+      observer.observe(ref.current);
+    }
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div ref={ref} className={`reveal-item ${visible ? 'is-visible' : ''} ${className}`}>
+      {children}
+    </div>
+  );
+}
 
 // SVG Icons mapping for capabilities
 const capabilityIcons = [
@@ -42,9 +69,37 @@ export function HomePage({ config }: { config: RuntimeConfig }) {
   const profile: ProfileContent = { ...defaultProfile, ...(config.content.profile ?? {}), projects: undefined } as unknown as ProfileContent;
   const projects = config.content.projects?.length ? config.content.projects : defaultProfile.projects;
   
+  // Mouse position tracking inside the hero section for the radial ambient glow
+  const heroRef = useRef<HTMLDivElement>(null);
+  const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
+  const [isHovered, setIsHovered] = useState(false);
+
+  const handleMouseMove = (e: React.MouseEvent) => {
+    if (!heroRef.current) return;
+    const rect = heroRef.current.getBoundingClientRect();
+    setMousePos({
+      x: e.clientX - rect.left,
+      y: e.clientY - rect.top
+    });
+  };
+
   return (
     <>
-      <section className="hero section-pad">
+      <section 
+        ref={heroRef}
+        className="hero section-pad interactive-hero"
+        onMouseMove={handleMouseMove}
+        onMouseEnter={() => setIsHovered(true)}
+        onMouseLeave={() => setIsHovered(false)}
+        style={{
+          // @ts-ignore
+          '--mouse-x': `${mousePos.x}px`,
+          // @ts-ignore
+          '--mouse-y': `${mousePos.y}px`,
+          // @ts-ignore
+          '--glow-opacity': isHovered ? '0.15' : '0.04'
+        }}
+      >
         <div className="hero-copy">
           <span className="eyebrow">AI R&amp;D AT NNC · AGENTIC SYSTEMS</span>
           <h1>{profile.name}</h1>
@@ -77,109 +132,122 @@ export function HomePage({ config }: { config: RuntimeConfig }) {
         </div>
       </section>
 
-      <section className="context section-pad">
-        <div className="context-left">
-          <span className="section-kicker">BỐ CẢNH THỰC TẾ</span>
-          <h2>Kiến trúc vận hành doanh nghiệp dựa trên AI</h2>
-        </div>
-        <div className="context-right">
-          <p>{profile.companyContext}</p>
-          <div className="context-stats">
-            <div className="stat-box" onMouseEnter={playHoverSound}>
-              <strong>100%</strong>
-              <span>Đồng bộ hóa dữ liệu thực tế</span>
-            </div>
-            <div className="stat-box" onMouseEnter={playHoverSound}>
-              <strong>AI-Native</strong>
-              <span>Kiến trúc vận hành tối ưu</span>
-            </div>
-            <div className="stat-box" onMouseEnter={playHoverSound}>
-              <strong>+40%</strong>
-              <span>Hiệu suất điều phối vận hành</span>
+      <ScrollReveal>
+        <section className="context section-pad">
+          <div className="context-left">
+            <span className="section-kicker">BỐ CẢNH THỰC TẾ</span>
+            <h2>Kiến trúc vận hành doanh nghiệp dựa trên AI</h2>
+          </div>
+          <div className="context-right">
+            <p>{profile.companyContext}</p>
+            <div className="context-stats">
+              <div className="stat-box" onMouseEnter={playHoverSound}>
+                <strong>100%</strong>
+                <span>Đồng bộ hóa dữ liệu thực tế</span>
+              </div>
+              <div className="stat-box" onMouseEnter={playHoverSound}>
+                <strong>AI-Native</strong>
+                <span>Kiến trúc vận hành tối ưu</span>
+              </div>
+              <div className="stat-box" onMouseEnter={playHoverSound}>
+                <strong>+40%</strong>
+                <span>Hiệu suất điều phối vận hành</span>
+              </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </ScrollReveal>
 
       <section className="section-pad">
-        <span className="section-kicker">NĂNG LỰC CỐT LÕI</span>
-        <h2 className="section-title">Khảo sát toàn diện &amp; Triển khai thực nghiệm</h2>
+        <ScrollReveal>
+          <span className="section-kicker">NĂNG LỰC CỐT LÕI</span>
+          <h2 className="section-title">Khảo sát toàn diện &amp; Triển khai thực nghiệm</h2>
+        </ScrollReveal>
         <div className="card-grid capabilities">
           {profile.capabilities.map((item, index) => (
-            <article 
-              className="card" 
-              key={item.title}
-              onMouseEnter={playHoverSound}
-            >
-              <div className="card-icon-wrapper">
-                {capabilityIcons[index] || capabilityIcons[0]}
-              </div>
-              <h3>{item.title}</h3>
-              <p>{item.body}</p>
-            </article>
+            <ScrollReveal key={item.title} className="reveal-stagger">
+              <article 
+                className="card" 
+                onMouseEnter={playHoverSound}
+              >
+                <div className="card-icon-wrapper">
+                  {capabilityIcons[index] || capabilityIcons[0]}
+                </div>
+                <h3>{item.title}</h3>
+                <p>{item.body}</p>
+              </article>
+            </ScrollReveal>
           ))}
         </div>
       </section>
 
       <section className="section-pad projects-section" id="projects">
-        <span className="section-kicker">DỰ ÁN NGHIÊN CỨU</span>
-        <h2 className="section-title">Các nhánh đang phát triển và tích hợp thực tế</h2>
+        <ScrollReveal>
+          <span className="section-kicker">DỰ ÁN NGHIÊN CỨU</span>
+          <h2 className="section-title">Các nhánh đang phát triển và tích hợp thực tế</h2>
+        </ScrollReveal>
         <div className="project-list">
           {projects.map((project, index) => (
-            <article 
-              className="project-row" 
-              key={project.name}
-              onMouseEnter={playHoverSound}
-            >
-              <span className={`project-accent accent-${index % 5}`} />
-              <div>
-                <small>{project.status}</small>
-                <h3>{project.name}</h3>
-                <p>{project.description}</p>
-              </div>
-            </article>
+            <ScrollReveal key={project.name}>
+              <article 
+                className="project-row" 
+                onMouseEnter={playHoverSound}
+              >
+                <span className={`project-accent accent-${index % 5}`} />
+                <div>
+                  <small>{project.status}</small>
+                  <h3>{project.name}</h3>
+                  <p>{project.description}</p>
+                </div>
+              </article>
+            </ScrollReveal>
           ))}
         </div>
       </section>
 
-      <section className="section-pad split-section">
-        <div>
-          <span className="section-kicker">NỀN TẢNG CÔNG NGHỆ</span>
-          <h2 className="section-title">Kỹ thuật máy tính kết hợp công nghệ doanh nghiệp</h2>
-          <p>{profile.bioLong}</p>
-        </div>
-        <div className="process-container">
-          <div className="process-timeline-line" />
-          <ol className="process-list">
-            {profile.process.map((step, index) => (
-              <li 
-                key={step}
-                onMouseEnter={playHoverSound}
-              >
-                <span>{index + 1}</span>{step}
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
+      <ScrollReveal>
+        <section className="section-pad split-section">
+          <div>
+            <span className="section-kicker">NỀN TẢNG CÔNG NGHỆ</span>
+            <h2 className="section-title">Kỹ thuật máy tính kết hợp công nghệ doanh nghiệp</h2>
+            <p>{profile.bioLong}</p>
+          </div>
+          <div className="process-container">
+            <div className="process-timeline-line" />
+            <ol className="process-list">
+              {profile.process.map((step, index) => (
+                <ScrollReveal key={step} className="reveal-stagger">
+                  <li 
+                    onMouseEnter={playHoverSound}
+                  >
+                    <span>{index + 1}</span>{step}
+                  </li>
+                </ScrollReveal>
+              ))}
+            </ol>
+          </div>
+        </section>
+      </ScrollReveal>
 
-      <section className="cta">
-        <div className="cta-content">
-          <span className="section-kicker">KẾT NỐI &amp; HỢP TÁC</span>
-          <h2>Bạn có quy trình cần chuẩn hóa hoặc tự động hóa?</h2>
-          <p>Hãy gửi đề xuất lịch làm việc cùng mục tiêu, điểm nghẽn hiện tại và kết quả kỳ vọng. Hệ thống sẽ tiếp nhận thông tin và phản hồi sớm nhất.</p>
-        </div>
-        <div className="cta-action">
-          <Link 
-            className="button glowing-tech-btn" 
-            to="/dat-lich"
-            onMouseEnter={playHoverSound}
-            onClick={playClickSound}
-          >
-            Tích hợp Agentic AI &amp; IoT System <span className="btn-arrow">→</span>
-          </Link>
-        </div>
-      </section>
+      <ScrollReveal>
+        <section className="cta">
+          <div className="cta-content">
+            <span className="section-kicker">KẾT NỐI &amp; HỢP TÁC</span>
+            <h2>Bạn có quy trình cần chuẩn hóa hoặc tự động hóa?</h2>
+            <p>Hãy gửi đề xuất lịch làm việc cùng mục tiêu, điểm nghẽn hiện tại và kết quả kỳ vọng. Hệ thống sẽ tiếp nhận thông tin và phản hồi sớm nhất.</p>
+          </div>
+          <div className="cta-action">
+            <Link 
+              className="button glowing-tech-btn" 
+              to="/dat-lich"
+              onMouseEnter={playHoverSound}
+              onClick={playClickSound}
+            >
+              Tích hợp Agentic AI &amp; IoT System <span className="btn-arrow">→</span>
+            </Link>
+          </div>
+        </section>
+      </ScrollReveal>
     </>
   );
 }
