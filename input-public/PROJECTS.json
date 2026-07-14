@@ -1,0 +1,27 @@
+[
+  {
+    "name": "AI Native Operations System",
+    "status": "Architecture · In development",
+    "description": "Kiến trúc vận hành AI-native kết nối intake, đơn hàng, kho, tuyến giao, field verification, COD và báo cáo hỗ trợ quyết định."
+  },
+  {
+    "name": "NNC Todo Daily — Kho & Giao nhận",
+    "status": "Workflow asset",
+    "description": "Tổng hợp kế hoạch, check-in, kho và bill để tạo Todo theo ngày, đối chiếu plan–actual và phát hiện dữ liệu thiếu."
+  },
+  {
+    "name": "MISA / Operations Mapping",
+    "status": "Business analysis",
+    "description": "Phân tích luồng Sales, công nợ, kho, điều phối, check-in giao hàng và hoàn COD."
+  },
+  {
+    "name": "QR Ordering",
+    "status": "Existing digital asset",
+    "description": "Trải nghiệm đặt hàng qua QR kết nối điểm bán, giao diện order và dữ liệu đơn hàng."
+  },
+  {
+    "name": "Embedded & AIoT Foundation",
+    "status": "Technical foundation",
+    "description": "ESP32, Raspberry Pi, MQTT, camera, RFID, Firebase và computer vision."
+  }
+]

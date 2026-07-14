@@ -1,0 +1,21 @@
+{
+  "name": "nnc-fde-agentic-hub-bai11-13",
+  "version": "1.3.0",
+  "private": true,
+  "workspaces": [
+    "app",
+    "services/course-api"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "configure": "node tools/generate-runtime-config.mjs",
+    "build": "npm run configure && npm run build -w app",
+    "typecheck": "npm run typecheck -w app",
+    "test": "npm run test -w app && npm run test -w @nnc-fde/course-api",
+    "check": "npm run typecheck && npm run test && npm run build",
+    "dev": "npm run configure && npm run dev -w app",
+    "api": "npm run start -w @nnc-fde/course-api"
+  }
+}

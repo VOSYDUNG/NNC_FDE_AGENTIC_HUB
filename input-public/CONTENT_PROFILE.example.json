@@ -1,0 +1,23 @@
+{
+  "name": "Võ Sỹ Dũng",
+  "title": "FDE Agentic Systems · AI R&D tại NNC",
+  "taglineVi": "Từ vấn đề vận hành đến hệ thống Agentic có thể thực thi.",
+  "taglineEn": "From operational problems to agentic systems.",
+  "bioShort": "Tôi tập trung chuyển các vấn đề vận hành thực tế thành workflow rõ ràng, mô hình dữ liệu, prototype và hệ thống AI Agent có thể kiểm thử, đo lường và bàn giao.",
+  "bioLong": "Tôi có nền tảng Kỹ thuật máy tính, Embedded, IoT và AIoT. Tại NNC, trọng tâm công việc chuyển sang AI và Business Technology: phân tích luồng sales–đơn hàng–kế toán–kho–điều phối–giao hàng–check-in–COD, nhận diện điểm có thể chuẩn hóa và thiết kế hệ thống hỗ trợ vận hành.",
+  "companyContext": "NNC hoạt động trong hệ sinh thái phân phối, bán lẻ, dược phẩm, vật tư và thiết bị y tế, F&B và FMCG tại Lào. Các ưu tiên chuyển đổi gồm chuẩn hóa quản trị, tăng hiệu quả sales, kết nối dữ liệu và cải thiện khả năng quan sát tồn kho, công nợ, logistics và báo cáo vận hành.",
+  "capabilities": [
+    {"title":"Khảo sát bài toán vận hành","body":"Làm rõ current state, owner, luồng dữ liệu, điểm nghẽn và tiêu chí đầu ra."},
+    {"title":"Agentic Workflow Design","body":"Thiết kế trigger, input, action, human review, escalation và audit trail."},
+    {"title":"Data & Integration Mapping","body":"Kết nối logic giữa sales, CRM, kế toán, kho, logistics, Google Sheets, Firebase và MISA."},
+    {"title":"Prototype & Pilot","body":"Tạo web app, workflow, notification, dashboard, test scenario và UAT."},
+    {"title":"Technical Review & Handoff","body":"Review logic, kiến trúc, security boundary, test checklist và tài liệu bàn giao."}
+  ],
+  "process": [
+    "Xác định vấn đề, owner và outcome cần đạt",
+    "Map quy trình, dữ liệu và dependency",
+    "Chọn delta nhỏ nhất có thể kiểm thử",
+    "Build prototype trong sandbox",
+    "Đo kết quả, ghi evidence và quyết định scale hoặc dừng"
+  ]
+}

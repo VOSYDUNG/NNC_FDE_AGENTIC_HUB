@@ -1,0 +1,8 @@
+{
+  "apiKey": "REPLACE_PUBLIC_WEB_API_KEY",
+  "authDomain": "REPLACE_PROJECT_ID.firebaseapp.com",
+  "projectId": "REPLACE_PROJECT_ID",
+  "storageBucket": "REPLACE_PROJECT_ID.firebasestorage.app",
+  "messagingSenderId": "REPLACE_PUBLIC_SENDER_ID",
+  "appId": "REPLACE_PUBLIC_APP_ID"
+}

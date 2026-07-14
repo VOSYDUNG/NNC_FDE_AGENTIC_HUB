@@ -1,0 +1,8 @@
+{
+  "projectId": "nnc-fde-hub-v2",
+  "displayName": "NNC FDE Hub V2",
+  "hostingSiteId": "nnc-fde-hub-v2",
+  "hostingUrl": "https://nnc-fde-hub-v2.web.app",
+  "firestoreRegion": "asia-southeast1",
+  "deployFunctions": false
+}

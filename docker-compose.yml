@@ -1,0 +1,23 @@
+services:
+  course-api:
+    build:
+      context: ./services/course-api
+    container_name: nnc-fde-course-api
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    env_file:
+      - ./secrets-local/course.env
+    environment:
+      PORT: "8080"
+      GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/firebase-admin.json
+    volumes:
+      - ./secrets-local/firebase-admin.json:/run/secrets/firebase-admin.json:ro
+
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    container_name: nnc-fde-course-tunnel
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --url http://course-api:8080
+    depends_on:
+      - course-api

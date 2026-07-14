@@ -1,0 +1,7 @@
+[
+  {"name":"PiOps — Logistics & Sales Operating System","status":"System concept · In progress","description":"Hệ điều hành vận hành cho customer/order intake, thiếu hàng, tuyến và tài xế, field verification, COD và AI-assisted reporting."},
+  {"name":"NNC Todo Daily — Kho & Giao nhận","status":"Workflow asset","description":"Tổng hợp kế hoạch, check-in, kho và bill để tạo Todo theo ngày, đối chiếu plan–actual và phát hiện dữ liệu thiếu."},
+  {"name":"MISA / CRM Operations Mapping","status":"Business analysis","description":"Phân tích luồng từ Sales tạo đơn đến kế toán kiểm tra công nợ, kho chuẩn bị hàng, điều phối tuyến, tài xế check-in và hoàn COD."},
+  {"name":"Grocery / QR Ordering","status":"Existing digital asset","description":"Luồng đặt hàng và trải nghiệm số phục vụ thử nghiệm bán lẻ, dữ liệu đơn hàng và kết nối vận hành."},
+  {"name":"Embedded & AIoT Foundation","status":"Technical foundation","description":"ESP32 BLE/MQTT, ESP32-CAM + RFID, nhận diện khuôn mặt Raspberry Pi, Firebase integration và industrial communication."}
+]

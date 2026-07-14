@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <title>White Lotus — Đăng ký chương trình | NNC</title>
+  <meta name="description" content="Đăng ký chương trình White Lotus và nhận xác nhận qua email." />
+  <style>
+    :root {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      color: #f8fafc;
+      background: #080a10;
+      --purple: #8b5cf6;
+      --aqua: #06b6d4;
+      --teal: #14b8a6;
+      --pink: #ec4899;
+      --yellow: #f59e0b;
+      --ink: #080a10;
+      --muted: #94a3b8;
+    }
+    * {
+      box-sizing: border-box;
+      transition: border-color 0.25s, background-color 0.25s, transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background-color: #080a10;
+      background-image: 
+        radial-gradient(circle at 10% 10%, rgba(139, 92, 246, 0.08), transparent 34%),
+        radial-gradient(circle at 88% 18%, rgba(6, 182, 212, 0.06), transparent 30%),
+        linear-gradient(rgba(255, 255, 255, 0.015) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.015) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 35px 35px, 35px 35px;
+    }
+    .wrap {
+      width: 100%;
+      max-width: 1200px;
+      margin: auto;
+      padding: 0 0 70px;
+    }
+    .top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 20px;
+      margin-bottom: 60px;
+      padding: 16px 24px;
+      background: rgba(8, 10, 16, 0.85);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 0;
+      backdrop-filter: blur(20px);
+    }
+    .brand {
+      font-weight: 850;
+      letter-spacing: -.02em;
+      color: #fff;
+    }
+    .back {
+      color: var(--muted);
+      text-decoration: none;
+      font-weight: 700;
+    }
+    .back:hover {
+      color: #fff;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 1.05fr .95fr;
+      gap: 54px;
+      align-items: center;
+      padding: 0 24px;
+    }
+    .eyebrow {
+      font-size: .78rem;
+      font-weight: 800;
+      letter-spacing: .16em;
+      color: var(--aqua);
+      text-transform: uppercase;
+    }
+    .hero h1 {
+      font-size: clamp(3rem, 7vw, 6.2rem);
+      line-height: .92;
+      letter-spacing: -.05em;
+      margin: 18px 0;
+      font-weight: 900;
+      color: #fff;
+      background: linear-gradient(135deg, #fff 40%, var(--purple) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .hero p {
+      font-size: 1.1rem;
+      line-height: 1.75;
+      color: var(--muted);
+      max-width: 640px;
+    }
+    .points {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-top: 30px;
+    }
+    .point {
+      padding: 20px;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      background: rgba(255, 255, 255, 0.01);
+      border-radius: 12px;
+    }
+    .point:hover {
+      border-color: rgba(6, 182, 212, 0.25);
+    }
+    .point strong {
+      display: block;
+      margin-bottom: 5px;
+      color: #fff;
+    }
+    .point span {
+      font-size: .88rem;
+      color: var(--muted);
+    }
+    .panel {
+      background: rgba(255, 255, 255, 0.01);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 12px;
+      padding: 30px;
+    }
+    .panel h2 {
+      font-size: 1.7rem;
+      margin: 0 0 8px;
+      color: #fff;
+    }
+    .panel>p {
+      color: var(--muted);
+      line-height: 1.55;
+      margin: 0 0 22px;
+    }
+    .form {
+      display: grid;
+      gap: 18px;
+    }
+    .form label {
+      display: grid;
+      gap: 7px;
+      font-weight: 700;
+      color: #e2e8f0;
+      font-size: 0.9rem;
+    }
+    .form input {
+      width: 100%;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+      padding: 12px 14px;
+      font: inherit;
+      background: rgba(255, 255, 255, 0.02);
+      color: #fff;
+      outline: none;
+    }
+    .form input:focus {
+      border-color: var(--aqua);
+      background: rgba(255, 255, 255, 0.04);
+    }
+    .submit {
+      min-height: 50px;
+      border: 0;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--purple), #6d28d9);
+      color: #fff;
+      font-weight: 800;
+      font-size: 1rem;
+      cursor: pointer;
+      margin-top: 4px;
+    }
+    .submit:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 0 15px rgba(139, 92, 246, 0.2);
+    }
+    .fine {
+      font-size: .82rem;
+      color: var(--muted);
+      line-height: 1.5;
+      margin-top: 15px;
+    }
+    .badge {
+      display: inline-flex;
+      padding: 6px 12px;
+      border-radius: 6px;
+      background: rgba(6, 182, 212, 0.04);
+      border: 1px solid rgba(6, 182, 212, 0.08);
+      color: var(--aqua);
+      font-size: .78rem;
+      font-weight: 800;
+      margin-top: 18px;
+    }
+    @media(max-width:850px){
+      .layout { grid-template-columns: 1fr; }
+      .top { margin-bottom: 38px; }
+      .points { grid-template-columns: 1fr; }
+      .panel { padding: 23px; }
+      .hero h1 { font-size: 3.2rem; }
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header class="top"><div class="brand">NNC · WHITE LOTUS</div><a class="back" href="/">Về NNC FDE Hub</a></header>
+    <div class="layout">
+      <section class="hero">
+        <span class="eyebrow">CHƯƠNG TRÌNH ĐÀO TẠO</span>
+        <h1>White Lotus</h1>
+        <p>Đăng ký để NNC ghi nhận nhu cầu và liên hệ sắp xếp chương trình làm việc phù hợp. Thông tin được xử lý an toàn và tự động gửi email xác nhận.</p>
+        <div class="points">
+          <div class="point"><strong>Đăng ký gọn</strong><span>Ba trường thông tin cần thiết.</span></div>
+          <div class="point"><strong>Xác nhận email</strong><span>Có mã yêu cầu để đối chiếu.</span></div>
+          <div class="point"><strong>Quản lý nội bộ</strong><span>Hệ thống tự động lưu trữ thông tin.</span></div>
+        </div>
+      </section>
+
+      <section class="panel" id="dang-ky">
+        <h2>Đăng ký chương trình</h2>
+        <p>Vui lòng điền thông tin liên hệ của bạn bên dưới.</p>
+        <form class="form" method="POST" action="http://localhost:8080/api/bai13/white-lotus-order" accept-charset="UTF-8">
+          <label for="abs-ho-ten">Họ và tên
+            <input id="abs-ho-ten" type="text" name="ho_ten" autocomplete="name" maxlength="120" placeholder="Nguyễn Văn A" required />
+          </label>
+          <label for="abs-email">Email liên hệ
+            <input id="abs-email" type="email" name="email" autocomplete="email" maxlength="254" placeholder="name@company.com" required />
+          </label>
+          <label for="abs-dien-thoai">Số điện thoại
+            <input id="abs-dien-thoai" type="tel" name="dien_thoai" autocomplete="tel" maxlength="30" placeholder="0901234567" required />
+          </label>
+          <input type="hidden" name="campaign_slug" value="white-lotus" />
+          <input type="hidden" name="source" value="abs-bai13" />
+          <button class="submit" type="submit">Xác nhận đăng ký</button>
+        </form>
+        <p class="fine">Bằng việc gửi thông tin, bạn đồng ý để NNC liên hệ nhằm tư vấn chương trình. Form đăng ký được mã hóa và bảo mật.</p>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

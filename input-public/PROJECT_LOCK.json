@@ -1,0 +1,70 @@
+{
+  "projectLockVersion": "1.1",
+  "product": {
+    "name": "NNC FDE Agentic Hub",
+    "ownerDisplayName": "Võ Sỹ Dũng",
+    "purpose": "Trang năng lực nội bộ và hệ thống đề nghị họp cho anh chị NNC"
+  },
+  "identity": {
+    "publicTitle": "FDE Agentic Systems · AI R&D tại NNC",
+    "language": [
+      "vi"
+    ],
+    "portraitMode": "avatar_vsd",
+    "showNncLogo": "text_only",
+    "publicEmail": "",
+    "publicPhone": "hide"
+  },
+  "access": {
+    "adminGoogleEmails": [
+      "dungvs11102002@gmail.com"
+    ],
+    "allowedEmailDomains": [],
+    "bookingPolicy": "authenticated_google_user"
+  },
+  "booking": {
+    "enabled": true,
+    "timezone": "Asia/Ho_Chi_Minh",
+    "minimumNoticeHours": 24,
+    "bufferMinutes": 15,
+    "onsiteLocation": "",
+    "meetingTypes": [
+      {
+        "name": "Khảo sát bài toán",
+        "durationMinutes": 20,
+        "description": "Làm rõ vấn đề và đầu ra mong muốn."
+      },
+      {
+        "name": "Review quy trình",
+        "durationMinutes": 30,
+        "description": "Xem current state, dữ liệu và điểm nghẽn."
+      },
+      {
+        "name": "Scoping pilot",
+        "durationMinutes": 45,
+        "description": "Chốt phạm vi, KPI, owner và dependency."
+      },
+      {
+        "name": "Technical review",
+        "durationMinutes": 45,
+        "description": "Review logic, kiến trúc hoặc lỗi hệ thống."
+      },
+      {
+        "name": "Project sync",
+        "durationMinutes": 30,
+        "description": "Đồng bộ tiến độ, quyết định và next gate."
+      }
+    ]
+  },
+  "data": {
+    "bookingRetentionDays": 365,
+    "fileUploadEnabled": false,
+    "sensitiveDataConfirmationRequired": true
+  },
+  "deployment": {
+    "runtime": "manual",
+    "useFirebaseEmulator": true,
+    "usePreviewChannel": true,
+    "deployProductionAfterReview": true
+  }
+}

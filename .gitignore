@@ -1,0 +1,16 @@
+node_modules/
+dist/
+build/
+coverage/
+.firebase/
+.firebaserc.local
+*.log
+.env
+.env.*
+!*.env.example
+secrets-local/course.env
+secrets-local/firebase-admin.json
+*firebase-adminsdk*.json
+service-account*.json
+*.pem
+*.key

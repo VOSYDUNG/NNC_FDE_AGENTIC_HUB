@@ -1,0 +1,9 @@
+{
+  "projectId": "REPLACE_FIREBASE_PROJECT_ID",
+  "displayName": "NNC FDE Agentic Hub",
+  "hostingSiteId": "",
+  "plan": "spark",
+  "firestoreRegion": "asia-southeast1",
+  "functionsRegion": "asia-southeast1",
+  "deployFunctions": false
+}
