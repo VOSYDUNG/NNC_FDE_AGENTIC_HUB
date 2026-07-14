@@ -83,6 +83,25 @@ export function HomePage({ config }: { config: RuntimeConfig }) {
     });
   };
 
+  // 3D Card Depth Tilt effect for the Hero Image
+  const visualRef = useRef<HTMLDivElement>(null);
+  const [tilt, setTilt] = useState({ x: 0, y: 0 });
+
+  const handleVisualMouseMove = (e: React.MouseEvent) => {
+    if (!visualRef.current) return;
+    const rect = visualRef.current.getBoundingClientRect();
+    const centerX = rect.left + rect.width / 2;
+    const centerY = rect.top + rect.height / 2;
+    // Calculate rotation: max 12 degrees
+    const rotateX = -((e.clientY - centerY) / (rect.height / 2)) * 12;
+    const rotateY = ((e.clientX - centerX) / (rect.width / 2)) * 12;
+    setTilt({ x: rotateX, y: rotateY });
+  };
+
+  const handleVisualMouseLeave = () => {
+    setTilt({ x: 0, y: 0 });
+  };
+
   return (
     <>
       <section 
@@ -127,7 +146,19 @@ export function HomePage({ config }: { config: RuntimeConfig }) {
             <span>AI Agent Systems</span><span>Industrial IoT</span><span>Data Integrations</span><span>Edge Computing</span>
           </div>
         </div>
-        <div className="hero-visual" aria-label="AI Brain &amp; IoT Connected Network Illustration">
+        <div 
+          ref={visualRef}
+          className="hero-visual interactive-card-depth"
+          onMouseMove={handleVisualMouseMove}
+          onMouseLeave={handleVisualMouseLeave}
+          style={{
+            // @ts-ignore
+            '--rotate-x': `${tilt.x}deg`,
+            // @ts-ignore
+            '--rotate-y': `${tilt.y}deg`
+          }}
+          aria-label="AI Brain &amp; IoT Connected Network Illustration"
+        >
           <img src="/assets/hero_ai_iot_agentic.jpg" alt="AI Agent and IoT Hardware connection concept art" className="hero-visual-img" />
         </div>
       </section>
