@@ -1650,8 +1650,13 @@ input:focus, textarea:focus, select:focus {
   /* Lock the page — no native scrollbar */
   html.fp-locked,
   html.fp-locked body {
-    overflow: hidden;
-    height: 100vh;
+    overflow: hidden !important;
+    height: 100vh !important;
+    max-height: 100vh !important;
+  }
+
+  html.fp-locked .site-footer {
+    display: none !important;
   }
 
   .fp-mode {
@@ -1712,6 +1717,11 @@ input:focus, textarea:focus, select:focus {
     padding: 40px clamp(20px, 5vw, 72px);
     overflow-y: auto;
     max-height: calc(100vh - 120px);
+    scrollbar-width: none; /* Firefox */
+    -ms-overflow-style: none; /* IE/Edge */
+  }
+  .fp-inner::-webkit-scrollbar {
+    display: none; /* Chrome/Safari */
   }
 
   /* Hero uses grid layout inside the panel */
