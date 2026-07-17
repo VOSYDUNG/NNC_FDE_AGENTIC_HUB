@@ -1,305 +1,285 @@
 import { Link } from 'react-router-dom';
-import { useRef, useState, useEffect } from 'react';
+import { useRef, useState, useEffect, useCallback } from 'react';
 import { profile as defaultProfile } from '../content/defaultContent';
 import type { RuntimeConfig, ProfileContent } from '../config/types';
 import { playHoverSound, playClickSound } from '../lib/sound';
 
-// Reusable Intersection Observer Scroll Reveal component
-function ScrollReveal({ children, className = '' }: { children: React.ReactNode; className?: string }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [visible, setVisible] = useState(false);
-
-  useEffect(() => {
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) {
-        setVisible(true);
-        observer.unobserve(entry.target);
-      }
-    }, { threshold: 0.1 });
-
-    if (ref.current) {
-      observer.observe(ref.current);
-    }
-    return () => observer.disconnect();
-  }, []);
-
-  return (
-    <div ref={ref} className={`reveal-item ${visible ? 'is-visible' : ''} ${className}`}>
-      {children}
-    </div>
-  );
-}
-
 // SVG Icons mapping for capabilities
 const capabilityIcons = [
-  // 0: Khảo sát bài toán vận hành
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-    <polyline points="14 2 14 8 20 8" />
-    <circle cx="11" cy="14" r="3" />
-    <line x1="16" y1="19" x2="13.5" y2="16.5" />
-  </svg>,
-  // 1: Agentic Workflow Design
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-    <rect x="3" y="3" width="6" height="6" rx="1" />
-    <rect x="15" y="15" width="6" height="6" rx="1" />
-    <rect x="15" y="3" width="6" height="6" rx="1" />
-    <path d="M9 6h15m-15 12h15M18 9v6" />
-  </svg>,
-  // 2: Data & Integration Mapping
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-    <ellipse cx="12" cy="5" rx="9" ry="3" />
-    <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5" />
-    <path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3" />
-  </svg>,
-  // 3: Prototype & Pilot
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-    <polyline points="16 18 22 12 16 6" />
-    <polyline points="8 6 2 12 8 18" />
-    <line x1="12" y1="2" x2="12" y2="22" />
-  </svg>,
-  // 4: Technical Review & Handoff
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-    <polyline points="9 11 11 13 15 9" />
-  </svg>
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><circle cx="11" cy="14" r="3" /><line x1="16" y1="19" x2="13.5" y2="16.5" /></svg>,
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="6" height="6" rx="1" /><rect x="15" y="15" width="6" height="6" rx="1" /><rect x="15" y="3" width="6" height="6" rx="1" /><path d="M9 6h15m-15 12h15M18 9v6" /></svg>,
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3" /><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5" /><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3" /></svg>,
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="16 18 22 12 16 6" /><polyline points="8 6 2 12 8 18" /><line x1="12" y1="2" x2="12" y2="22" /></svg>,
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /><polyline points="9 11 11 13 15 9" /></svg>
 ];
+
+/**
+ * Fullscreen Scroll Controller
+ * Intercepts wheel events on desktop and navigates exactly one section per scroll.
+ * Each section gets 3D CSS transition states: active / above / below.
+ */
+function useFullscreenScroll(sectionCount: number) {
+  const [current, setCurrent] = useState(0);
+  const isAnimating = useRef(false);
+  const touchStartY = useRef(0);
+
+  const goTo = useCallback((index: number) => {
+    const clamped = Math.max(0, Math.min(index, sectionCount - 1));
+    if (clamped === current || isAnimating.current) return;
+    isAnimating.current = true;
+    setCurrent(clamped);
+    // Allow next scroll after CSS transition completes (900ms)
+    setTimeout(() => { isAnimating.current = false; }, 900);
+  }, [current, sectionCount]);
+
+  useEffect(() => {
+    // Only on desktop
+    const mq = window.matchMedia('(min-width: 1024px)');
+    if (!mq.matches) return;
+
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      if (isAnimating.current) return;
+      if (e.deltaY > 30) goTo(current + 1);
+      else if (e.deltaY < -30) goTo(current - 1);
+    };
+
+    const onTouchStart = (e: TouchEvent) => {
+      touchStartY.current = e.touches[0].clientY;
+    };
+    const onTouchEnd = (e: TouchEvent) => {
+      if (isAnimating.current) return;
+      const delta = touchStartY.current - e.changedTouches[0].clientY;
+      if (delta > 50) goTo(current + 1);
+      else if (delta < -50) goTo(current - 1);
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowDown' || e.key === 'PageDown') { e.preventDefault(); goTo(current + 1); }
+      if (e.key === 'ArrowUp' || e.key === 'PageUp') { e.preventDefault(); goTo(current - 1); }
+      if (e.key === 'Home') { e.preventDefault(); goTo(0); }
+      if (e.key === 'End') { e.preventDefault(); goTo(sectionCount - 1); }
+    };
+
+    window.addEventListener('wheel', onWheel, { passive: false });
+    window.addEventListener('touchstart', onTouchStart, { passive: true });
+    window.addEventListener('touchend', onTouchEnd, { passive: true });
+    window.addEventListener('keydown', onKeyDown);
+
+    return () => {
+      window.removeEventListener('wheel', onWheel);
+      window.removeEventListener('touchstart', onTouchStart);
+      window.removeEventListener('touchend', onTouchEnd);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [current, goTo, sectionCount]);
+
+  return { current, goTo };
+}
 
 export function HomePage({ config }: { config: RuntimeConfig }) {
   const profile: ProfileContent = { ...defaultProfile, ...(config.content.profile ?? {}), projects: undefined } as unknown as ProfileContent;
   const projects = config.content.projects?.length ? config.content.projects : defaultProfile.projects;
-  
+
+  const SECTION_COUNT = 6;
+  const { current, goTo } = useFullscreenScroll(SECTION_COUNT);
+  const [isDesktop, setIsDesktop] = useState(false);
+
   useEffect(() => {
     window.scrollTo(0, 0);
+    const mq = window.matchMedia('(min-width: 1024px)');
+    setIsDesktop(mq.matches);
+    const handler = (e: MediaQueryListEvent) => setIsDesktop(e.matches);
+    mq.addEventListener('change', handler);
+    return () => mq.removeEventListener('change', handler);
   }, []);
 
-  // Mouse position tracking inside the hero section for the radial ambient glow
+  // Lock native scrollbar on desktop
+  useEffect(() => {
+    if (isDesktop) {
+      document.documentElement.classList.add('fp-locked');
+    } else {
+      document.documentElement.classList.remove('fp-locked');
+    }
+    return () => document.documentElement.classList.remove('fp-locked');
+  }, [isDesktop]);
+
+  // Hero mouse tracking
   const heroRef = useRef<HTMLDivElement>(null);
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
   const [isHovered, setIsHovered] = useState(false);
-
   const handleMouseMove = (e: React.MouseEvent) => {
     if (!heroRef.current) return;
     const rect = heroRef.current.getBoundingClientRect();
-    setMousePos({
-      x: e.clientX - rect.left,
-      y: e.clientY - rect.top
-    });
+    setMousePos({ x: e.clientX - rect.left, y: e.clientY - rect.top });
   };
 
-  // 3D Card Depth Tilt effect for the Hero Image
+  // Hero 3D tilt
   const visualRef = useRef<HTMLDivElement>(null);
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
-
   const handleVisualMouseMove = (e: React.MouseEvent) => {
     if (!visualRef.current) return;
     const rect = visualRef.current.getBoundingClientRect();
-    const centerX = rect.left + rect.width / 2;
-    const centerY = rect.top + rect.height / 2;
-    // Calculate rotation: max 12 degrees
-    const rotateX = -((e.clientY - centerY) / (rect.height / 2)) * 12;
-    const rotateY = ((e.clientX - centerX) / (rect.width / 2)) * 12;
+    const rotateX = -((e.clientY - (rect.top + rect.height / 2)) / (rect.height / 2)) * 12;
+    const rotateY = ((e.clientX - (rect.left + rect.width / 2)) / (rect.width / 2)) * 12;
     setTilt({ x: rotateX, y: rotateY });
   };
 
-  const handleVisualMouseLeave = () => {
-    setTilt({ x: 0, y: 0 });
+  // Helper: get CSS class for 3D panel state
+  const panelClass = (index: number) => {
+    if (!isDesktop) return 'fp-panel';
+    if (index === current) return 'fp-panel fp-active';
+    if (index < current) return 'fp-panel fp-above';
+    return 'fp-panel fp-below';
   };
 
   return (
-    <div className="homepage-container">
-      {/* SECTION 1: HERO */}
-      <section 
+    <div className={`homepage-container ${isDesktop ? 'fp-mode' : ''}`}>
+      {/* ====== SECTION 0: HERO ====== */}
+      <section
         ref={heroRef}
-        className="hero section-pad interactive-hero"
+        className={`${panelClass(0)} hero interactive-hero`}
         onMouseMove={handleMouseMove}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
         style={{
           // @ts-ignore
-          '--mouse-x': `${mousePos.x}px`,
-          // @ts-ignore
-          '--mouse-y': `${mousePos.y}px`,
-          // @ts-ignore
-          '--glow-opacity': isHovered ? '0.15' : '0.04'
+          '--mouse-x': `${mousePos.x}px`, '--mouse-y': `${mousePos.y}px`, '--glow-opacity': isHovered ? '0.15' : '0.04'
         }}
       >
-        <div className="hero-copy">
-          <span className="eyebrow">AI R&amp;D AT NNC · AGENTIC SYSTEMS</span>
-          <h1>{profile.name}</h1>
-          <h2>{profile.taglineVi}</h2>
-          <p className="lead">{profile.bioShort}</p>
-          <div className="hero-actions">
-            <Link 
-              className="button primary" 
-              to="/dat-lich"
-              onMouseEnter={playHoverSound}
-              onClick={playClickSound}
-            >
-              Đề xuất trao đổi giải pháp <span className="btn-arrow">→</span>
-            </Link>
-            <a 
-              className="button secondary" 
-              href="#projects"
-              onMouseEnter={playHoverSound}
-              onClick={(e) => {
-                e.preventDefault();
-                playClickSound();
-                const target = document.getElementById('projects');
-                if (target) {
-                  target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                }
-              }}
-            >
-              Các hệ thống R&amp;D <span className="btn-arrow">↓</span>
-            </a>
+        <div className="fp-inner hero-grid">
+          <div className="hero-copy">
+            <span className="eyebrow">AI R&amp;D AT NNC · AGENTIC SYSTEMS</span>
+            <h1>{profile.name}</h1>
+            <h2>{profile.taglineVi}</h2>
+            <p className="lead">{profile.bioShort}</p>
+            <div className="hero-actions">
+              <Link className="button primary" to="/dat-lich" onMouseEnter={playHoverSound} onClick={playClickSound}>
+                Đề xuất trao đổi giải pháp <span className="btn-arrow">→</span>
+              </Link>
+              <button type="button" className="button secondary" onMouseEnter={playHoverSound} onClick={() => { playClickSound(); goTo(4); }}>
+                Các hệ thống R&amp;D <span className="btn-arrow">↓</span>
+              </button>
+            </div>
+            <div className="trust-row">
+              <span>AI Agent Systems</span><span>Industrial IoT</span><span>Data Integrations</span><span>Edge Computing</span>
+            </div>
           </div>
-          <div className="trust-row">
-            <span>AI Agent Systems</span><span>Industrial IoT</span><span>Data Integrations</span><span>Edge Computing</span>
+          <div
+            ref={visualRef}
+            className="hero-visual interactive-card-depth"
+            onMouseMove={handleVisualMouseMove}
+            onMouseLeave={() => setTilt({ x: 0, y: 0 })}
+            style={{
+              // @ts-ignore
+              '--rotate-x': `${tilt.x}deg`, '--rotate-y': `${tilt.y}deg`
+            }}
+          >
+            <img src="/assets/hero_ai_iot_agentic.jpg" alt="AI Agent and IoT Hardware" className="hero-visual-img" />
           </div>
-        </div>
-        <div 
-          ref={visualRef}
-          className="hero-visual interactive-card-depth"
-          onMouseMove={handleVisualMouseMove}
-          onMouseLeave={handleVisualMouseLeave}
-          style={{
-            // @ts-ignore
-            '--rotate-x': `${tilt.x}deg`,
-            // @ts-ignore
-            '--rotate-y': `${tilt.y}deg`
-          }}
-          aria-label="AI Brain &amp; IoT Connected Network Illustration"
-        >
-          <img src="/assets/hero_ai_iot_agentic.jpg" alt="AI Agent and IoT Hardware connection concept art" className="hero-visual-img" />
         </div>
       </section>
 
-      {/* SECTION 2: CONTEXT */}
-      <section className="context section-pad">
-        <div className="context-left">
-          <ScrollReveal>
+      {/* ====== SECTION 1: CONTEXT ====== */}
+      <section className={`${panelClass(1)} context`}>
+        <div className="fp-inner section-pad">
+          <div className="context-left">
             <span className="section-kicker">BỐ CẢNH THỰC TẾ</span>
             <h2>Kiến trúc vận hành doanh nghiệp dựa trên AI</h2>
-          </ScrollReveal>
-        </div>
-        <div className="context-right">
-          <ScrollReveal>
+          </div>
+          <div className="context-right">
             <p>{profile.companyContext}</p>
             <div className="context-stats">
-              <div className="stat-box" onMouseEnter={playHoverSound}>
-                <strong>100%</strong>
-                <span>Đồng bộ hóa dữ liệu thực tế</span>
-              </div>
-              <div className="stat-box" onMouseEnter={playHoverSound}>
-                <strong>AI-Native</strong>
-                <span>Kiến trúc vận hành tối ưu</span>
-              </div>
-              <div className="stat-box" onMouseEnter={playHoverSound}>
-                <strong>+40%</strong>
-                <span>Hiệu suất điều phối vận hành</span>
-              </div>
+              <div className="stat-box" onMouseEnter={playHoverSound}><strong>100%</strong><span>Đồng bộ hóa dữ liệu thực tế</span></div>
+              <div className="stat-box" onMouseEnter={playHoverSound}><strong>AI-Native</strong><span>Kiến trúc vận hành tối ưu</span></div>
+              <div className="stat-box" onMouseEnter={playHoverSound}><strong>+40%</strong><span>Hiệu suất điều phối vận hành</span></div>
             </div>
-          </ScrollReveal>
+          </div>
         </div>
       </section>
 
-      {/* SECTION 3: CAPABILITIES */}
-      <section className="section-pad">
-        <ScrollReveal>
+      {/* ====== SECTION 2: CAPABILITIES ====== */}
+      <section className={`${panelClass(2)}`}>
+        <div className="fp-inner section-pad">
           <span className="section-kicker">NĂNG LỰC CỐT LÕI</span>
           <h2 className="section-title">Khảo sát toàn diện &amp; Triển khai thực nghiệm</h2>
-        </ScrollReveal>
-        <div className="card-grid capabilities">
-          {profile.capabilities.map((item, index) => (
-            <ScrollReveal key={item.title} className="reveal-stagger">
-              <article 
-                className="card" 
-                onMouseEnter={playHoverSound}
-              >
-                <div className="card-icon-wrapper">
-                  {capabilityIcons[index] || capabilityIcons[0]}
-                </div>
+          <div className="card-grid capabilities">
+            {profile.capabilities.map((item, index) => (
+              <article key={item.title} className="card" onMouseEnter={playHoverSound}>
+                <div className="card-icon-wrapper">{capabilityIcons[index] || capabilityIcons[0]}</div>
                 <h3>{item.title}</h3>
                 <p>{item.body}</p>
               </article>
-            </ScrollReveal>
-          ))}
+            ))}
+          </div>
         </div>
       </section>
 
-      {/* SECTION 4: PROJECTS */}
-      <section className="section-pad projects-section" id="projects">
-        <ScrollReveal>
-          <span className="section-kicker">DỰ ÁN NGHIÊN CỨU</span>
-          <h2 className="section-title">Các nhánh đang phát triển và tích hợp thực tế</h2>
-        </ScrollReveal>
-        <div className="project-list">
-          {projects.map((project, index) => (
-            <ScrollReveal key={project.name}>
-              <article 
-                className="project-row" 
-                onMouseEnter={playHoverSound}
-              >
-                <span className={`project-accent accent-${index % 5}`} />
-                <div>
-                  <small>{project.status}</small>
-                  <h3>{project.name}</h3>
-                  <p>{project.description}</p>
-                </div>
-              </article>
-            </ScrollReveal>
-          ))}
-        </div>
-      </section>
-
-      {/* SECTION 5: PROCESS & SPLIT */}
-      <section className="section-pad split-section">
-        <ScrollReveal>
+      {/* ====== SECTION 3: PROCESS ====== */}
+      <section className={`${panelClass(3)} split-section`}>
+        <div className="fp-inner section-pad">
           <div>
             <span className="section-kicker">NỀN TẢNG CÔNG NGHỆ</span>
             <h2 className="section-title">Kỹ thuật máy tính kết hợp công nghệ doanh nghiệp</h2>
             <p>{profile.bioLong}</p>
           </div>
-        </ScrollReveal>
-        <div className="process-container">
-          <div className="process-timeline-line" />
-          <ol className="process-list">
-            {profile.process.map((step, index) => (
-              <ScrollReveal key={step} className="reveal-stagger">
-                <li 
-                  onMouseEnter={playHoverSound}
-                >
-                  <span>{index + 1}</span>{step}
-                </li>
-              </ScrollReveal>
-            ))}
-          </ol>
+          <div className="process-container">
+            <div className="process-timeline-line" />
+            <ol className="process-list">
+              {profile.process.map((step, index) => (
+                <li key={step} onMouseEnter={playHoverSound}><span>{index + 1}</span>{step}</li>
+              ))}
+            </ol>
+          </div>
         </div>
       </section>
 
-      {/* SECTION 6: CTA */}
-      <section className="cta">
-        <div className="cta-content">
-          <ScrollReveal>
-            <span className="section-kicker">KẾT NỐI &amp; HỢP TÁC</span>
-            <h2>Bạn có quy trình cần chuẩn hóa hoặc tự động hóa?</h2>
-            <p>Hãy gửi đề xuất lịch làm việc cùng mục tiêu, điểm nghẽn hiện tại và kết quả kỳ vọng. Hệ thống sẽ tiếp nhận thông tin và phản hồi sớm nhất.</p>
-          </ScrollReveal>
-        </div>
-        <div className="cta-action">
-          <ScrollReveal>
-            <Link 
-              className="button glowing-tech-btn" 
-              to="/dat-lich"
-              onMouseEnter={playHoverSound}
-              onClick={playClickSound}
-            >
-              Tích hợp Agentic AI &amp; IoT System <span className="btn-arrow">→</span>
-            </Link>
-          </ScrollReveal>
+      {/* ====== SECTION 4: PROJECTS ====== */}
+      <section className={`${panelClass(4)} projects-section`} id="projects">
+        <div className="fp-inner section-pad">
+          <span className="section-kicker">DỰ ÁN NGHIÊN CỨU</span>
+          <h2 className="section-title">Các nhánh đang phát triển và tích hợp thực tế</h2>
+          <div className="project-list">
+            {projects.map((project, index) => (
+              <article key={project.name} className="project-row" onMouseEnter={playHoverSound}>
+                <span className={`project-accent accent-${index % 5}`} />
+                <div><small>{project.status}</small><h3>{project.name}</h3><p>{project.description}</p></div>
+              </article>
+            ))}
+          </div>
         </div>
       </section>
+
+      {/* ====== SECTION 5: CTA ====== */}
+      <section className={`${panelClass(5)} cta`}>
+        <div className="fp-inner">
+          <div className="cta-content">
+            <span className="section-kicker">KẾT NỐI &amp; HỢP TÁC</span>
+            <h2>Bạn có quy trình cần chuẩn hóa hoặc tự động hóa?</h2>
+            <p>Hãy gửi đề xuất lịch làm việc cùng mục tiêu, điểm nghẽn hiện tại và kết quả kỳ vọng.</p>
+          </div>
+          <div className="cta-action">
+            <Link className="button glowing-tech-btn" to="/dat-lich" onMouseEnter={playHoverSound} onClick={playClickSound}>
+              Tích hợp Agentic AI &amp; IoT System <span className="btn-arrow">→</span>
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* Section indicator dots */}
+      {isDesktop && (
+        <nav className="fp-dots" aria-label="Section navigation">
+          {Array.from({ length: SECTION_COUNT }).map((_, i) => (
+            <button
+              key={i}
+              type="button"
+              className={`fp-dot ${i === current ? 'fp-dot-active' : ''}`}
+              onClick={() => goTo(i)}
+              aria-label={`Section ${i + 1}`}
+            />
+          ))}
+        </nav>
+      )}
     </div>
   );
 }
