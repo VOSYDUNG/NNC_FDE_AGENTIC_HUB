@@ -104,6 +104,7 @@ export function HomePage({ config }: { config: RuntimeConfig }) {
 
   return (
     <div className="homepage-container">
+      {/* SECTION 1: HERO */}
       <section 
         ref={heroRef}
         className="hero section-pad interactive-hero"
@@ -163,13 +164,16 @@ export function HomePage({ config }: { config: RuntimeConfig }) {
         </div>
       </section>
 
-      <ScrollReveal>
-        <section className="context section-pad">
-          <div className="context-left">
+      {/* SECTION 2: CONTEXT */}
+      <section className="context section-pad">
+        <div className="context-left">
+          <ScrollReveal>
             <span className="section-kicker">BỐ CẢNH THỰC TẾ</span>
             <h2>Kiến trúc vận hành doanh nghiệp dựa trên AI</h2>
-          </div>
-          <div className="context-right">
+          </ScrollReveal>
+        </div>
+        <div className="context-right">
+          <ScrollReveal>
             <p>{profile.companyContext}</p>
             <div className="context-stats">
               <div className="stat-box" onMouseEnter={playHoverSound}>
@@ -185,10 +189,11 @@ export function HomePage({ config }: { config: RuntimeConfig }) {
                 <span>Hiệu suất điều phối vận hành</span>
               </div>
             </div>
-          </div>
-        </section>
-      </ScrollReveal>
+          </ScrollReveal>
+        </div>
+      </section>
 
+      {/* SECTION 3: CAPABILITIES */}
       <section className="section-pad">
         <ScrollReveal>
           <span className="section-kicker">NĂNG LỰC CỐT LÕI</span>
@@ -212,6 +217,7 @@ export function HomePage({ config }: { config: RuntimeConfig }) {
         </div>
       </section>
 
+      {/* SECTION 4: PROJECTS */}
       <section className="section-pad projects-section" id="projects">
         <ScrollReveal>
           <span className="section-kicker">DỰ ÁN NGHIÊN CỨU</span>
@@ -236,38 +242,42 @@ export function HomePage({ config }: { config: RuntimeConfig }) {
         </div>
       </section>
 
-      <ScrollReveal>
-        <section className="section-pad split-section">
+      {/* SECTION 5: PROCESS & SPLIT */}
+      <section className="section-pad split-section">
+        <ScrollReveal>
           <div>
             <span className="section-kicker">NỀN TẢNG CÔNG NGHỆ</span>
             <h2 className="section-title">Kỹ thuật máy tính kết hợp công nghệ doanh nghiệp</h2>
             <p>{profile.bioLong}</p>
           </div>
-          <div className="process-container">
-            <div className="process-timeline-line" />
-            <ol className="process-list">
-              {profile.process.map((step, index) => (
-                <ScrollReveal key={step} className="reveal-stagger">
-                  <li 
-                    onMouseEnter={playHoverSound}
-                  >
-                    <span>{index + 1}</span>{step}
-                  </li>
-                </ScrollReveal>
-              ))}
-            </ol>
-          </div>
-        </section>
-      </ScrollReveal>
+        </ScrollReveal>
+        <div className="process-container">
+          <div className="process-timeline-line" />
+          <ol className="process-list">
+            {profile.process.map((step, index) => (
+              <ScrollReveal key={step} className="reveal-stagger">
+                <li 
+                  onMouseEnter={playHoverSound}
+                >
+                  <span>{index + 1}</span>{step}
+                </li>
+              </ScrollReveal>
+            ))}
+          </ol>
+        </div>
+      </section>
 
-      <ScrollReveal>
-        <section className="cta">
-          <div className="cta-content">
+      {/* SECTION 6: CTA */}
+      <section className="cta">
+        <div className="cta-content">
+          <ScrollReveal>
             <span className="section-kicker">KẾT NỐI &amp; HỢP TÁC</span>
             <h2>Bạn có quy trình cần chuẩn hóa hoặc tự động hóa?</h2>
             <p>Hãy gửi đề xuất lịch làm việc cùng mục tiêu, điểm nghẽn hiện tại và kết quả kỳ vọng. Hệ thống sẽ tiếp nhận thông tin và phản hồi sớm nhất.</p>
-          </div>
-          <div className="cta-action">
+          </ScrollReveal>
+        </div>
+        <div className="cta-action">
+          <ScrollReveal>
             <Link 
               className="button glowing-tech-btn" 
               to="/dat-lich"
@@ -276,9 +286,9 @@ export function HomePage({ config }: { config: RuntimeConfig }) {
             >
               Tích hợp Agentic AI &amp; IoT System <span className="btn-arrow">→</span>
             </Link>
-          </div>
-        </section>
-      </ScrollReveal>
+          </ScrollReveal>
+        </div>
+      </section>
     </div>
   );
 }
