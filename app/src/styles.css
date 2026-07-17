@@ -983,46 +983,16 @@ main {
   100% { transform: rotate(4deg); }
 }
 
-/* Critical Priority: Cracking and falling (only 60%) */
+/* Critical Priority: Free falling (only 60%) */
 .booking-page.priority-critical .animated-heading .letter.will-fall {
-  animation: 
-    crack 0.5s ease-in-out forwards,
-    fall 2s cubic-bezier(0.55, 0.085, 0.68, 0.53) forwards;
-  /* Delay the fall until the crack and screen-shake are mostly done */
-  animation-delay: calc(var(--i) * 0.03s), calc(0.4s + (var(--i) * 0.08s));
+  animation: free-fall 2s cubic-bezier(0.55, 0.085, 0.68, 0.53) forwards;
+  /* Delay the fall slightly to happen after the screen shake */
+  animation-delay: calc(0.4s + (var(--i) * 0.05s));
 }
 
-.booking-page.priority-critical .animated-heading .letter.will-stay {
-  animation: crack-stay 0.5s ease-in-out forwards;
-  animation-delay: calc(var(--i) * 0.03s);
-}
-
-@keyframes crack {
-  0% { transform: rotate(0deg) translateY(0); opacity: 1; }
-  50% { transform: rotate(5deg) translateY(2px); opacity: 0.9; }
-  100% { 
-    transform: rotate(-10deg) translateY(6px); 
-    opacity: 1; 
-    filter: drop-shadow(0 0 8px rgba(239, 68, 68, 0.8)); 
-    color: #ef4444;
-  }
-}
-
-@keyframes crack-stay {
-  0% { transform: rotate(0deg) translateY(0); opacity: 1; }
-  50% { transform: rotate(5deg) translateY(2px); opacity: 0.9; }
-  100% { 
-    transform: rotate(3deg) translateY(2px); 
-    opacity: 1; 
-    filter: drop-shadow(0 0 5px rgba(239, 68, 68, 0.5)); 
-    color: #fca5a5;
-  }
-}
-
-@keyframes fall {
-  0% { transform: rotate(-10deg) translateY(6px); opacity: 1; }
-  20% { transform: rotate(-25deg) translateY(20px); opacity: 1; }
-  100% { transform: rotate(90deg) translateY(120vh); opacity: 0; }
+@keyframes free-fall {
+  0% { transform: translateY(0); opacity: 1; }
+  100% { transform: translateY(120vh); opacity: 0; }
 }
 
 .page-heading p { 
