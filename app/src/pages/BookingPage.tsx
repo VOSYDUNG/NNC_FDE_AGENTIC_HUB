@@ -1,11 +1,31 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
-import { useEffect } from 'react';
 import type { RuntimeConfig } from '../config/types';
 import { getFirebaseServices } from '../lib/firebase';
 import { bookingSchema, type BookingInput } from '../lib/booking';
 import { playHoverSound, playClickSound } from '../lib/sound';
 
+function UrgencyBlock({ context, priority, children, className = '' }: { context: 'data'|'time'|'target'|'action', priority: string, children: React.ReactNode, className?: string }) {
+  const [isActive, setIsActive] = useState(false);
+
+  useEffect(() => {
+    if (priority === 'normal') {
+      setIsActive(false);
+      return;
+    }
+    const threshold = priority === 'critical' ? 0.8 : 0.4;
+    const roll = () => setIsActive(Math.random() < threshold);
+    roll();
+    const interval = setInterval(roll, 2000 + Math.random() * 3000);
+    return () => clearInterval(interval);
+  }, [priority]);
+
+  return (
+    <div className={`urgency-block context-${context} ${isActive ? 'is-active' : ''} ${className}`}>
+      {children}
+    </div>
+  );
+}
 const initial: BookingInput = {
   requesterName: '', requesterEmail: '', department: '', role: '', meetingType: 'Khảo sát bài toán',
   projectName: '', objective: '', expectedOutput: '', currentProblem: '', priority: 'normal', deadline: '',
@@ -20,6 +40,15 @@ export function BookingPage({ config }: { config: RuntimeConfig }) {
   const [status, setStatus] = useState<string>('');
   const [statusType, setStatusType] = useState<'success' | 'error' | ''>('');
   const [busy, setBusy] = useState(false);
+  const [shake, setShake] = useState(false);
+
+  useEffect(() => {
+    if (form.priority === 'critical') {
+      setShake(true);
+      const t = setTimeout(() => setShake(false), 500);
+      return () => clearTimeout(t);
+    }
+  }, [form.priority]);
 
   useEffect(() => services ? onAuthStateChanged(services.auth, setUser) : undefined, [services]);
   useEffect(() => {
@@ -85,7 +114,7 @@ export function BookingPage({ config }: { config: RuntimeConfig }) {
   }
 
   return (
-    <section className={`section-pad booking-page priority-${form.priority}`}>
+    <section className={`section-pad booking-page priority-${form.priority} ${shake ? 'screen-shake' : ''}`}>
       <div className="urgency-ambient-overlay"></div>
       <div className="page-heading">
         <span className="section-kicker">LỊCH LÀM VIỆC &amp; HỢP TÁC</span>
@@ -135,40 +164,44 @@ export function BookingPage({ config }: { config: RuntimeConfig }) {
         <fieldset className="half-col">
           <legend>📋 1. Thông tin người đề xuất</legend>
           <div className="form-grid">
-            <label>Họ tên<input value={form.requesterName} onChange={(e) => update('requesterName', e.target.value)} required /></label>
-            <label>Email liên hệ<input type="email" value={form.requesterEmail} onChange={(e) => update('requesterEmail', e.target.value)} required /></label>
-            <label>Phòng ban / Bộ phận<input value={form.department} onChange={(e) => update('department', e.target.value)} required /></label>
-            <label>Vai trò / Chức vụ<input value={form.role} onChange={(e) => update('role', e.target.value)} required /></label>
+            <UrgencyBlock context="data" priority={form.priority}><label>Họ tên<input value={form.requesterName} onChange={(e) => update('requesterName', e.target.value)} required /></label></UrgencyBlock>
+            <UrgencyBlock context="data" priority={form.priority}><label>Email liên hệ<input type="email" value={form.requesterEmail} onChange={(e) => update('requesterEmail', e.target.value)} required /></label></UrgencyBlock>
+            <UrgencyBlock context="data" priority={form.priority}><label>Phòng ban / Bộ phận<input value={form.department} onChange={(e) => update('department', e.target.value)} required /></label></UrgencyBlock>
+            <UrgencyBlock context="data" priority={form.priority}><label>Vai trò / Chức vụ<input value={form.role} onChange={(e) => update('role', e.target.value)} required /></label></UrgencyBlock>
           </div>
         </fieldset>
 
         <fieldset className="half-col">
           <legend>📅 2. Đề xuất khung giờ họp</legend>
           <div className="form-grid">
-            <label>Khung giờ đề xuất 1<input type="datetime-local" value={form.proposedTime1} onChange={(e) => update('proposedTime1', e.target.value)} required /></label>
-            <label>Khung giờ đề xuất 2<input type="datetime-local" value={form.proposedTime2} onChange={(e) => update('proposedTime2', e.target.value)} required /></label>
-            <label>Khung giờ đề xuất 3<input type="datetime-local" value={form.proposedTime3} onChange={(e) => update('proposedTime3', e.target.value)} required /></label>
-            <label>Hình thức họp
-              <select value={form.meetingMode} onChange={(e) => update('meetingMode', e.target.value as BookingInput['meetingMode'])}>
-                <option value="google_meet">Trực tuyến (Google Meet)</option>
-                <option value="onsite">Trực tiếp (Onsite tại văn phòng)</option>
-              </select>
-            </label>
+            <UrgencyBlock context="time" priority={form.priority}><label>Khung giờ đề xuất 1<input type="datetime-local" value={form.proposedTime1} onChange={(e) => update('proposedTime1', e.target.value)} required /></label></UrgencyBlock>
+            <UrgencyBlock context="time" priority={form.priority}><label>Khung giờ đề xuất 2<input type="datetime-local" value={form.proposedTime2} onChange={(e) => update('proposedTime2', e.target.value)} required /></label></UrgencyBlock>
+            <UrgencyBlock context="time" priority={form.priority}><label>Khung giờ đề xuất 3<input type="datetime-local" value={form.proposedTime3} onChange={(e) => update('proposedTime3', e.target.value)} required /></label></UrgencyBlock>
+            <UrgencyBlock context="time" priority={form.priority}>
+              <label>Hình thức họp
+                <select value={form.meetingMode} onChange={(e) => update('meetingMode', e.target.value as BookingInput['meetingMode'])}>
+                  <option value="google_meet">Trực tuyến (Google Meet)</option>
+                  <option value="onsite">Trực tiếp (Onsite tại văn phòng)</option>
+                </select>
+              </label>
+            </UrgencyBlock>
           </div>
         </fieldset>
 
         <fieldset>
           <legend>🎯 3. Nội dung &amp; Mục tiêu trao đổi</legend>
           <div className="form-grid">
-            <label>Mục đích cuộc họp
-              <select value={form.meetingType} onChange={(e) => update('meetingType', e.target.value)}>
-                {(config.booking.meetingTypes ?? []).map((m) => <option key={m.name}>{m.name}</option>)}
-              </select>
-            </label>
-            <label>Tên dự án / Chủ đề trao đổi<input value={form.projectName} onChange={(e) => update('projectName', e.target.value)} required /></label>
-            <label className="wide">Mục tiêu cụ thể mong muốn đạt được<textarea value={form.objective} onChange={(e) => update('objective', e.target.value)} required /></label>
-            <label className="wide">Kết quả đầu ra kỳ vọng<textarea value={form.expectedOutput} onChange={(e) => update('expectedOutput', e.target.value)} required /></label>
-            <label className="wide">Vấn đề hoặc khó khăn hiện tại cần giải quyết<textarea value={form.currentProblem} onChange={(e) => update('currentProblem', e.target.value)} required /></label>
+            <UrgencyBlock context="target" priority={form.priority}>
+              <label>Mục đích cuộc họp
+                <select value={form.meetingType} onChange={(e) => update('meetingType', e.target.value)}>
+                  {(config.booking.meetingTypes ?? []).map((m) => <option key={m.name}>{m.name}</option>)}
+                </select>
+              </label>
+            </UrgencyBlock>
+            <UrgencyBlock context="target" priority={form.priority}><label>Tên dự án / Chủ đề trao đổi<input value={form.projectName} onChange={(e) => update('projectName', e.target.value)} required /></label></UrgencyBlock>
+            <UrgencyBlock context="target" priority={form.priority} className="wide"><label className="wide">Mục tiêu cụ thể mong muốn đạt được<textarea value={form.objective} onChange={(e) => update('objective', e.target.value)} required /></label></UrgencyBlock>
+            <UrgencyBlock context="target" priority={form.priority} className="wide"><label className="wide">Kết quả đầu ra kỳ vọng<textarea value={form.expectedOutput} onChange={(e) => update('expectedOutput', e.target.value)} required /></label></UrgencyBlock>
+            <UrgencyBlock context="target" priority={form.priority} className="wide"><label className="wide">Vấn đề hoặc khó khăn hiện tại cần giải quyết<textarea value={form.currentProblem} onChange={(e) => update('currentProblem', e.target.value)} required /></label></UrgencyBlock>
             
             <label className="wide">Mức độ ưu tiên
               <div className="priority-selector">
@@ -189,31 +222,37 @@ export function BookingPage({ config }: { config: RuntimeConfig }) {
               </div>
             </label>
 
-            <label>Hạn hoàn thành liên quan (nếu có)<input type="date" value={form.deadline} onChange={(e) => update('deadline', e.target.value)} /></label>
-            <label>Thành phần tham gia dự kiến<input value={form.attendees} onChange={(e) => update('attendees', e.target.value)} placeholder="Tên hoặc email, cách nhau bằng dấu phẩy" /></label>
-            <label className="wide">Tài liệu tham khảo đính kèm (Drive Link)<input type="url" value={form.documentLink} onChange={(e) => update('documentLink', e.target.value)} placeholder="https://..." /></label>
+            <UrgencyBlock context="time" priority={form.priority}><label>Hạn hoàn thành liên quan (nếu có)<input type="date" value={form.deadline} onChange={(e) => update('deadline', e.target.value)} /></label></UrgencyBlock>
+            <UrgencyBlock context="data" priority={form.priority}><label>Thành phần tham gia dự kiến<input value={form.attendees} onChange={(e) => update('attendees', e.target.value)} placeholder="Tên hoặc email, cách nhau bằng dấu phẩy" /></label></UrgencyBlock>
+            <UrgencyBlock context="data" priority={form.priority} className="wide"><label className="wide">Tài liệu tham khảo đính kèm (Drive Link)<input type="url" value={form.documentLink} onChange={(e) => update('documentLink', e.target.value)} placeholder="https://..." /></label></UrgencyBlock>
           </div>
         </fieldset>
 
         <div className="confirm-box">
-          <label>
-            <input type="checkbox" checked={form.sensitiveData} onChange={(e) => update('sensitiveData', e.target.checked)} /> 
-            Tài liệu mật hoặc nội dung cần giới hạn phạm vi truy cập
-          </label>
-          <label>
-            <input type="checkbox" checked={form.safetyConfirmed} onChange={(e) => update('safetyConfirmed', e.target.checked as true)} required /> 
-            Tôi xác nhận thông tin cung cấp là chính xác và đồng ý gửi đề xuất.
-          </label>
+          <UrgencyBlock context="action" priority={form.priority}>
+            <label>
+              <input type="checkbox" checked={form.sensitiveData} onChange={(e) => update('sensitiveData', e.target.checked)} /> 
+              Tài liệu mật hoặc nội dung cần giới hạn phạm vi truy cập
+            </label>
+          </UrgencyBlock>
+          <UrgencyBlock context="action" priority={form.priority}>
+            <label>
+              <input type="checkbox" checked={form.safetyConfirmed} onChange={(e) => update('safetyConfirmed', e.target.checked as true)} required /> 
+              Tôi xác nhận thông tin cung cấp là chính xác và đồng ý gửi đề xuất.
+            </label>
+          </UrgencyBlock>
         </div>
 
         <div className="submit-row">
-          <button 
-            className="button primary" 
-            disabled={busy || !user || !services}
-            onMouseEnter={playHoverSound}
-          >
-            {busy ? 'Đang gửi thông tin...' : 'Gửi đề xuất lịch làm việc'}
-          </button>
+          <UrgencyBlock context="action" priority={form.priority}>
+            <button 
+              className="button primary" 
+              disabled={busy || !user || !services}
+              onMouseEnter={playHoverSound}
+            >
+              {busy ? 'Đang gửi thông tin...' : 'Gửi đề xuất lịch làm việc'}
+            </button>
+          </UrgencyBlock>
           {status && <span className={`form-status ${statusType}`} role="status">{status}</span>}
         </div>
       </form>

@@ -859,6 +859,93 @@ main {
   100% { filter: brightness(1.3); transform: scale(1.02); }
 }
 
+/* Screen Shake Effect */
+.screen-shake {
+  animation: screen-shake 0.5s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+@keyframes screen-shake {
+  10%, 90% { transform: translate3d(-1px, 0, 0); }
+  20%, 80% { transform: translate3d(2px, 0, 0); }
+  30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+  40%, 60% { transform: translate3d(4px, 0, 0); }
+}
+
+/* Urgency Blocks */
+.urgency-block {
+  transition: all 0.3s ease;
+  position: relative;
+}
+
+/* Context: Data (Glitch/Static) */
+.urgency-block.context-data.is-active input, 
+.urgency-block.context-data.is-active textarea {
+  animation: glitch-border 0.2s linear infinite;
+  box-shadow: 0 0 5px rgba(255, 0, 0, 0.5), inset 0 0 5px rgba(0, 255, 255, 0.5);
+  border-color: rgba(255, 255, 255, 0.5);
+}
+@keyframes glitch-border {
+  0% { transform: translate(0) }
+  20% { transform: translate(-1px, 1px) }
+  40% { transform: translate(-1px, -1px) }
+  60% { transform: translate(1px, 1px) }
+  80% { transform: translate(1px, -1px) }
+  100% { transform: translate(0) }
+}
+
+/* Context: Time (Pulse/Warp) */
+.urgency-block.context-time.is-active input,
+.urgency-block.context-time.is-active select {
+  animation: time-pulse 1s ease-in-out infinite alternate;
+  border-color: #f59e0b;
+}
+@keyframes time-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.4); }
+  100% { box-shadow: 0 0 0 8px rgba(245, 158, 11, 0); }
+}
+
+/* Context: Target (Lock-on) */
+.urgency-block.context-target.is-active::before,
+.urgency-block.context-target.is-active::after {
+  content: '';
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border: 2px solid #ef4444;
+  pointer-events: none;
+  animation: target-blink 0.5s step-end infinite alternate;
+  z-index: 10;
+}
+.urgency-block.context-target.is-active::before {
+  top: 0; left: 0;
+  border-right: none; border-bottom: none;
+}
+.urgency-block.context-target.is-active::after {
+  bottom: 0; right: 0;
+  border-left: none; border-top: none;
+}
+@keyframes target-blink {
+  50% { opacity: 0; }
+}
+
+/* Context: Action (Electric Surge) */
+.urgency-block.context-action.is-active {
+  animation: surge-shake 0.1s linear infinite;
+}
+.urgency-block.context-action.is-active input[type="checkbox"] {
+  outline: 2px solid #ef4444;
+  outline-offset: 2px;
+}
+.urgency-block.context-action.is-active button {
+  box-shadow: 0 0 15px #ef4444, inset 0 0 10px #ef4444;
+  text-shadow: 0 0 5px #fff;
+  border-color: #ef4444;
+}
+@keyframes surge-shake {
+  0% { transform: translateX(0); }
+  25% { transform: translateX(-1px); filter: brightness(1.2); }
+  75% { transform: translateX(1px); filter: brightness(0.8); }
+}
+
 .page-heading { 
   max-width: 900px; 
   margin-bottom: 40px; 
