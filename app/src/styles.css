@@ -150,7 +150,7 @@ nav a.active, nav a:hover {
 
 main { 
   flex: 1;
-  overflow: hidden; 
+  overflow-x: hidden; 
 }
 
 .section-pad { 
@@ -1485,9 +1485,9 @@ input:focus, textarea:focus, select:focus {
   .capabilities {
     gap: 20px;
   }
-  .cta {
-    height: 70vh;
-    min-height: 70vh;
+  .project-list {
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
   }
   .site-footer {
     height: 50vh;
