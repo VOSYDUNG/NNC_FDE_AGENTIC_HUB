@@ -81,7 +81,7 @@ export function HomePage({ config }: { config: RuntimeConfig }) {
   const profile: ProfileContent = { ...defaultProfile, ...(config.content.profile ?? {}), projects: undefined } as unknown as ProfileContent;
   const projects = config.content.projects?.length ? config.content.projects : defaultProfile.projects;
 
-  const SECTION_COUNT = 6;
+  const SECTION_COUNT = 5;
   const { current, goTo } = useFullscreenScroll(SECTION_COUNT);
   const [isDesktop, setIsDesktop] = useState(false);
 
@@ -157,7 +157,7 @@ export function HomePage({ config }: { config: RuntimeConfig }) {
               <Link className="button primary" to="/dat-lich" onMouseEnter={playHoverSound} onClick={playClickSound}>
                 Đề xuất trao đổi giải pháp <span className="btn-arrow">→</span>
               </Link>
-              <button type="button" className="button secondary" onMouseEnter={playHoverSound} onClick={() => { playClickSound(); goTo(4); }}>
+              <button type="button" className="button secondary" onMouseEnter={playHoverSound} onClick={() => { playClickSound(); goTo(3); }}>
                 Các hệ thống R&amp;D <span className="btn-arrow">↓</span>
               </button>
             </div>
@@ -215,53 +215,79 @@ export function HomePage({ config }: { config: RuntimeConfig }) {
         </div>
       </section>
 
-      {/* ====== SECTION 3: PROCESS ====== */}
-      <section className={`${panelClass(3)} split-section`}>
-        <div className="fp-inner section-pad">
-          <div>
+      {/* ====== SECTION 3: PROCESS + PROJECTS (merged compact) ====== */}
+      <section className={`${panelClass(3)} projects-section`} id="projects">
+        <div className="fp-inner section-pad fp-split-two">
+          <div className="fp-col">
             <span className="section-kicker">NỀN TẢNG CÔNG NGHỆ</span>
-            <h2 className="section-title">Kỹ thuật máy tính kết hợp công nghệ doanh nghiệp</h2>
-            <p>{profile.bioLong}</p>
-          </div>
-          <div className="process-container">
-            <div className="process-timeline-line" />
-            <ol className="process-list">
+            <h2 className="section-title">Quy trình triển khai</h2>
+            <ol className="process-list process-compact">
               {profile.process.map((step, index) => (
                 <li key={step} onMouseEnter={playHoverSound}><span>{index + 1}</span>{step}</li>
               ))}
             </ol>
           </div>
-        </div>
-      </section>
-
-      {/* ====== SECTION 4: PROJECTS ====== */}
-      <section className={`${panelClass(4)} projects-section`} id="projects">
-        <div className="fp-inner section-pad">
-          <span className="section-kicker">DỰ ÁN NGHIÊN CỨU</span>
-          <h2 className="section-title">Các nhánh đang phát triển và tích hợp thực tế</h2>
-          <div className="project-list">
-            {projects.map((project, index) => (
-              <article key={project.name} className="project-row" onMouseEnter={playHoverSound}>
-                <span className={`project-accent accent-${index % 5}`} />
-                <div><small>{project.status}</small><h3>{project.name}</h3><p>{project.description}</p></div>
-              </article>
-            ))}
+          <div className="fp-col">
+            <span className="section-kicker">DỰ ÁN R&amp;D</span>
+            <h2 className="section-title">Các nhánh đang phát triển</h2>
+            <div className="project-list project-compact">
+              {projects.map((project, index) => (
+                <article key={project.name} className="project-row" onMouseEnter={playHoverSound}>
+                  <span className={`project-accent accent-${index % 5}`} />
+                  <div><small>{project.status}</small><h3>{project.name}</h3></div>
+                </article>
+              ))}
+            </div>
           </div>
         </div>
       </section>
 
-      {/* ====== SECTION 5: CTA ====== */}
-      <section className={`${panelClass(5)} cta`}>
+      {/* ====== SECTION 4: CTA + FOOTER (merged) ====== */}
+      <section className={`${panelClass(4)} cta-footer-panel`}>
         <div className="fp-inner">
-          <div className="cta-content">
+          <div className="cta-content" style={{ textAlign: 'center', marginBottom: '40px' }}>
             <span className="section-kicker">KẾT NỐI &amp; HỢP TÁC</span>
             <h2>Bạn có quy trình cần chuẩn hóa hoặc tự động hóa?</h2>
             <p>Hãy gửi đề xuất lịch làm việc cùng mục tiêu, điểm nghẽn hiện tại và kết quả kỳ vọng.</p>
+            <div className="cta-action" style={{ marginTop: '24px' }}>
+              <Link className="button glowing-tech-btn" to="/dat-lich" onMouseEnter={playHoverSound} onClick={playClickSound}>
+                Tích hợp Agentic AI &amp; IoT System <span className="btn-arrow">→</span>
+              </Link>
+            </div>
           </div>
-          <div className="cta-action">
-            <Link className="button glowing-tech-btn" to="/dat-lich" onMouseEnter={playHoverSound} onClick={playClickSound}>
-              Tích hợp Agentic AI &amp; IoT System <span className="btn-arrow">→</span>
-            </Link>
+          <div className="fp-footer-info">
+            <div className="footer-cols">
+              <div className="footer-col brand-col">
+                <div className="footer-brand">
+                  <img src="/assets/brand_logo.jpg" alt="Logo" className="footer-logo-img" />
+                  <strong>NNC FDE Agentic Hub</strong>
+                </div>
+                <p className="footer-desc">Agentic AI · AI-Native OS · Industrial IoT Systems</p>
+              </div>
+              <div className="footer-col links-col">
+                <h4>Lĩnh vực R&amp;D</h4>
+                <ul>
+                  <li onMouseEnter={playHoverSound}><a href="/">Agentic AI Workflows</a></li>
+                  <li onMouseEnter={playHoverSound}><a href="/">AI-Native OS Architecture</a></li>
+                  <li onMouseEnter={playHoverSound}><a href="/">Industrial IoT Systems</a></li>
+                  <li onMouseEnter={playHoverSound}><a href="/">Enterprise Data Systems</a></li>
+                </ul>
+              </div>
+              <div className="footer-col contact-col">
+                <h4>R&amp;D Lead</h4>
+                <p className="lead-name">Võ Sỹ Dũng</p>
+                <p>FDE Agentic Systems · AI R&amp;D tại NNC</p>
+                <p className="lead-email">dungvs11102002@gmail.com</p>
+              </div>
+            </div>
+            <div className="footer-bottom">
+              <p>© 2026 NNC. All rights reserved.</p>
+              <div className="footer-tech-meta">
+                <span>Built with React + Vite</span>
+                <span className="divider">·</span>
+                <span>Cloud Architecture: Firebase</span>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -283,3 +309,4 @@ export function HomePage({ config }: { config: RuntimeConfig }) {
     </div>
   );
 }
+
