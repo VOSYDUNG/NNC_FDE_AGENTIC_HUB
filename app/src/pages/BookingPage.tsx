@@ -85,7 +85,8 @@ export function BookingPage({ config }: { config: RuntimeConfig }) {
   }
 
   return (
-    <section className="section-pad booking-page">
+    <section className={`section-pad booking-page priority-${form.priority}`}>
+      <div className="urgency-ambient-overlay"></div>
       <div className="page-heading">
         <span className="section-kicker">LỊCH LÀM VIỆC &amp; HỢP TÁC</span>
         <h1>Đặt lịch làm việc cùng R&amp;D</h1>
