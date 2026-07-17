@@ -118,7 +118,13 @@ export function BookingPage({ config }: { config: RuntimeConfig }) {
       <div className="urgency-ambient-overlay"></div>
       <div className="page-heading">
         <span className="section-kicker">LỊCH LÀM VIỆC &amp; HỢP TÁC</span>
-        <h1>Đặt lịch làm việc cùng R&amp;D</h1>
+        <h1 className="animated-heading">
+          {"Đặt lịch làm việc cùng R&D".split('').map((char, i) => (
+            <span key={i} className={`letter ${char === ' ' ? 'space' : ''}`} style={{ '--i': i } as React.CSSProperties}>
+              {char}
+            </span>
+          ))}
+        </h1>
         <p>Đề xuất thời gian và gửi trước tài liệu nghiên cứu trước cuộc họp. Vui lòng điền thông tin chi tiết dưới đây để bộ phận chuyên trách sắp xếp lịch.</p>
       </div>
 
