@@ -69,6 +69,10 @@ export function HomePage({ config }: { config: RuntimeConfig }) {
   const profile: ProfileContent = { ...defaultProfile, ...(config.content.profile ?? {}), projects: undefined } as unknown as ProfileContent;
   const projects = config.content.projects?.length ? config.content.projects : defaultProfile.projects;
   
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
+
   // Mouse position tracking inside the hero section for the radial ambient glow
   const heroRef = useRef<HTMLDivElement>(null);
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
