@@ -31,6 +31,14 @@ export function Shell() {
     }, 4500);
   };
 
+  const handleHomeClick = (e: React.MouseEvent) => {
+    playClickSound();
+    if (window.location.pathname === '/') {
+      e.preventDefault();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
   return (
     <div className={`app-shell ${dreamActive ? 'dream-blur-active' : ''} ${fadeOutActive ? 'dream-resolving' : ''}`}>
       {/* Easter Egg Dream Overlay (My Dream) */}
@@ -78,7 +86,7 @@ export function Shell() {
             className="brand-logo-link"
             aria-label="Trang chủ"
             onMouseEnter={playHoverSound}
-            onClick={playClickSound}
+            onClick={handleHomeClick}
           >
             <img src="/assets/brand_logo.jpg" alt="NNC FDE Agentic Hub Logo" className="brand-logo-img" />
           </NavLink>
@@ -88,7 +96,7 @@ export function Shell() {
                 to="/" 
                 className="brand-title-link"
                 onMouseEnter={playHoverSound}
-                onClick={playClickSound}
+                onClick={handleHomeClick}
               >
                 NNC FDE Agentic Hub
               </NavLink>
@@ -115,7 +123,7 @@ export function Shell() {
           <NavLink 
             to="/"
             onMouseEnter={playHoverSound}
-            onClick={playClickSound}
+            onClick={handleHomeClick}
           >
             Giới thiệu
           </NavLink>

@@ -138,7 +138,14 @@ export function HomePage({ config }: { config: RuntimeConfig }) {
               className="button secondary" 
               href="#projects"
               onMouseEnter={playHoverSound}
-              onClick={playClickSound}
+              onClick={(e) => {
+                e.preventDefault();
+                playClickSound();
+                const target = document.getElementById('projects');
+                if (target) {
+                  target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+              }}
             >
               Các hệ thống R&amp;D <span className="btn-arrow">↓</span>
             </a>
