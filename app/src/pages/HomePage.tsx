@@ -103,7 +103,7 @@ export function HomePage({ config }: { config: RuntimeConfig }) {
   };
 
   return (
-    <>
+    <div className="homepage-container">
       <section 
         ref={heroRef}
         className="hero section-pad interactive-hero"
@@ -279,6 +279,6 @@ export function HomePage({ config }: { config: RuntimeConfig }) {
           </div>
         </section>
       </ScrollReveal>
-    </>
+    </div>
   );
 }

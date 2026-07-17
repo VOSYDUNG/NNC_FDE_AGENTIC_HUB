@@ -289,17 +289,7 @@ main {
   border-radius: 16px;
 }
 
-/* Scanning line laser effect */
-.hero-visual::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 2px;
-  background: linear-gradient(90deg, transparent, var(--aqua), transparent);
-  animation: scan 4s linear infinite;
-  pointer-events: none;
-}
+
 
 /* Context / Story block */
 .context { 
@@ -1365,17 +1355,20 @@ input:focus, textarea:focus, select:focus {
    INTERACTIVE WEB EFFECTS & SCROLL REVEALS
    ---------------------------------------------------- */
 
-/* Scroll reveal base container */
+/* Scroll reveal base container with advanced zoom-blur transitions */
 .reveal-item {
   opacity: 0;
-  transform: translateY(35px);
-  transition: opacity 1.2s cubic-bezier(0.16, 1, 0.3, 1),
-              transform 1.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transform: translateY(40px) scale(0.96);
+  filter: blur(8px);
+  transition: opacity 1.4s cubic-bezier(0.16, 1, 0.3, 1),
+              transform 1.4s cubic-bezier(0.16, 1, 0.3, 1),
+              filter 1.4s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .reveal-item.is-visible {
   opacity: 1;
-  transform: translateY(0);
+  transform: translateY(0) scale(1);
+  filter: blur(0px);
 }
 
 /* Stagger transition delay mapping for capabilities cards grid */
@@ -1392,10 +1385,12 @@ input:focus, textarea:focus, select:focus {
 .process-list .reveal-stagger:nth-child(4) { transition-delay: 0.3s; }
 .process-list .reveal-stagger:nth-child(5) { transition-delay: 0.4s; }
 
-/* Hero Interactive Ambient Cursor Light Track */
+/* Hero Interactive Ambient Cursor Light Track & Breathing/Floating entire Section 1 */
 .interactive-hero {
   position: relative;
   overflow: hidden;
+  animation: hero-float-slow 8s ease-in-out infinite alternate,
+             hero-breath-glow 8s ease-in-out infinite alternate;
 }
 
 .interactive-hero::after {
@@ -1413,15 +1408,13 @@ input:focus, textarea:focus, select:focus {
   transition: background 0.3s ease;
 }
 
-/* 3D Card Depth Tilt & Ambient Float Visual Effect for Hero Image */
+/* 3D Card Depth Tilt Effect for Hero Image (no independent float to avoid conflict) */
 .interactive-card-depth {
   perspective: 1000px;
   will-change: transform;
   display: flex;
   justify-content: center;
   align-items: center;
-  /* Natural floating motion */
-  animation: floating-slow 8s ease-in-out infinite alternate;
 }
 
 .interactive-card-depth img {
@@ -1429,32 +1422,77 @@ input:focus, textarea:focus, select:focus {
   border: 1px solid rgba(255, 255, 255, 0.06);
   transition: transform 0.25s cubic-bezier(0.25, 1, 0.5, 1), box-shadow 0.3s ease;
   transform: rotateX(var(--rotate-x, 0deg)) rotateY(var(--rotate-y, 0deg)) scale(1);
-  /* Gentle default breathing shadow */
-  animation: breath-glow 6s ease-in-out infinite alternate;
+  box-shadow: 0 15px 35px rgba(0, 0, 0, 0.4);
 }
 
 .interactive-card-depth:hover img {
   transform: rotateX(var(--rotate-x, 0deg)) rotateY(var(--rotate-y, 0deg)) scale(1.025);
   border-color: rgba(6, 182, 212, 0.25);
+  box-shadow: 0 25px 50px rgba(6, 182, 212, 0.15);
 }
 
-@keyframes floating-slow {
+@keyframes hero-float-slow {
   0% { transform: translateY(0); }
-  100% { transform: translateY(-10px); }
+  100% { transform: translateY(-8px); }
 }
 
-@keyframes breath-glow {
+@keyframes hero-breath-glow {
   0% {
-    box-shadow: 0 15px 35px rgba(0, 0, 0, 0.4), 
-                0 0 20px rgba(6, 182, 212, 0.06);
+    box-shadow: inset 0 0 30px rgba(6, 182, 212, 0.03), 0 0 15px rgba(6, 182, 212, 0.02);
   }
   50% {
-    box-shadow: 0 20px 45px rgba(0, 0, 0, 0.5), 
-                0 0 25px rgba(139, 92, 246, 0.12);
+    box-shadow: inset 0 0 60px rgba(139, 92, 246, 0.08), 0 0 30px rgba(139, 92, 246, 0.06);
   }
   100% {
-    box-shadow: 0 15px 35px rgba(0, 0, 0, 0.4), 
-                0 0 20px rgba(6, 182, 212, 0.06);
+    box-shadow: inset 0 0 30px rgba(6, 182, 212, 0.03), 0 0 15px rgba(6, 182, 212, 0.02);
+  }
+}
+
+/* ----------------------------------------------------
+   SMOOTH FULLSCREEN SCROLL SNAPPING (min-width: 1024px)
+   ---------------------------------------------------- */
+@media (min-width: 1024px) {
+  html {
+    scroll-snap-type: y mandatory;
+    scroll-behavior: smooth;
+  }
+
+  /* Target landing page sections for scroll snap panels */
+  .homepage-container > section,
+  .site-footer {
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+    height: 100vh;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    box-sizing: border-box;
+    padding-top: 85px;
+    padding-bottom: 40px;
+    margin: 0;
+    overflow: hidden;
+  }
+
+  /* Specific adjustments for clean fullscreen layout spacing */
+  .interactive-hero {
+    padding-top: 100px;
+  }
+  .context {
+    border: 0; /* Remove flat borders for clean screen transition */
+    padding-top: 85px;
+  }
+  .capabilities {
+    gap: 20px;
+  }
+  .cta {
+    height: 70vh;
+    min-height: 70vh;
+  }
+  .site-footer {
+    height: 50vh;
+    min-height: 50vh;
+    scroll-snap-align: end;
   }
 }
 
