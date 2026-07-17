@@ -992,7 +992,7 @@ main {
 
 @keyframes free-fall {
   0% { transform: translateY(0); opacity: 1; }
-  100% { transform: translateY(120vh); opacity: 0; }
+  100% { transform: translateY(90vh); opacity: 1; }
 }
 
 .page-heading p { 
