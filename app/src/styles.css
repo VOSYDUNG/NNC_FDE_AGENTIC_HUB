@@ -49,6 +49,15 @@ button, input, textarea, select {
   font: inherit; 
 }
 
+select {
+  color-scheme: dark;
+}
+
+select option {
+  background-color: #080a10;
+  color: #fff;
+}
+
 button { 
   cursor: pointer; 
 }
@@ -920,24 +929,48 @@ input:focus, textarea:focus, select:focus {
   font-weight: 700;
   text-align: center;
   cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+@property --bg-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes spin-angle {
+  to {
+    --bg-angle: 360deg;
+  }
+}
+
+.priority-btn.active {
+  border: 1px solid transparent;
+  background: 
+    linear-gradient(#080a10, #080a10) padding-box,
+    conic-gradient(from var(--bg-angle), transparent 0%, var(--electric-color) 20%, transparent 40%) border-box;
+  animation: spin-angle var(--electric-speed) linear infinite;
 }
 
 .priority-btn.active.normal {
-  background: rgba(16, 185, 129, 0.12);
-  border-color: #10b981;
+  --electric-color: #10b981;
+  --electric-speed: 4s;
   color: #10b981;
+  text-shadow: 0 0 8px rgba(16, 185, 129, 0.4);
 }
 
 .priority-btn.active.high {
-  background: rgba(245, 158, 11, 0.12);
-  border-color: #f59e0b;
+  --electric-color: #f59e0b;
+  --electric-speed: 2s;
   color: #f59e0b;
+  text-shadow: 0 0 8px rgba(245, 158, 11, 0.4);
 }
 
 .priority-btn.active.critical {
-  background: rgba(239, 68, 68, 0.12);
-  border-color: #ef4444;
+  --electric-color: #ef4444;
+  --electric-speed: 0.8s;
   color: #ef4444;
+  text-shadow: 0 0 8px rgba(239, 68, 68, 0.4);
 }
 
 /* Confirm checklist box */

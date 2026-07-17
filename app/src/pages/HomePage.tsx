@@ -83,7 +83,12 @@ export function HomePage({ config }: { config: RuntimeConfig }) {
 
   const SECTION_COUNT = 5;
   const { current, goTo } = useFullscreenScroll(SECTION_COUNT);
-  const [isDesktop, setIsDesktop] = useState(false);
+  const [isDesktop, setIsDesktop] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return window.matchMedia('(min-width: 1024px)').matches;
+    }
+    return false;
+  });
 
   useEffect(() => {
     window.scrollTo(0, 0);
