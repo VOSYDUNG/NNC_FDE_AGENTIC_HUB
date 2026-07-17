@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect } from 'react';
+import { useMemo, useState, useEffect, useRef } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 import type { RuntimeConfig } from '../config/types';
 import { getFirebaseServices } from '../lib/firebase';
@@ -41,6 +41,8 @@ export function BookingPage({ config }: { config: RuntimeConfig }) {
   const [statusType, setStatusType] = useState<'success' | 'error' | ''>('');
   const [busy, setBusy] = useState(false);
   const [shake, setShake] = useState(false);
+  const sectionRef = useRef<HTMLElement>(null);
+  const [dropDistance, setDropDistance] = useState(1500);
 
   const titleText = "Đặt lịch làm việc cùng R&D";
   const subtitleText = "Đề xuất thời gian và gửi trước tài liệu nghiên cứu trước cuộc họp. Vui lòng điền thông tin chi tiết dưới đây để bộ phận chuyên trách sắp xếp lịch.";
@@ -50,6 +52,13 @@ export function BookingPage({ config }: { config: RuntimeConfig }) {
 
   useEffect(() => {
     if (form.priority === 'critical') {
+      if (sectionRef.current) {
+        const heading = sectionRef.current.querySelector('.page-heading');
+        if (heading) {
+          const distance = sectionRef.current.getBoundingClientRect().bottom - heading.getBoundingClientRect().bottom;
+          setDropDistance(distance - 40); // 40px padding to rest nicely above the edge
+        }
+      }
       setShake(true);
       const t = setTimeout(() => setShake(false), 500);
       return () => clearTimeout(t);
@@ -120,7 +129,11 @@ export function BookingPage({ config }: { config: RuntimeConfig }) {
   }
 
   return (
-    <section className={`section-pad booking-page priority-${form.priority} ${shake ? 'screen-shake' : ''}`}>
+    <section 
+      ref={sectionRef} 
+      className={`section-pad booking-page priority-${form.priority} ${shake ? 'screen-shake' : ''}`}
+      style={{ '--drop-distance': `${dropDistance}px` } as React.CSSProperties}
+    >
       <div className="urgency-ambient-overlay"></div>
       <div className="page-heading">
         <span className="section-kicker">LỊCH LÀM VIỆC &amp; HỢP TÁC</span>
