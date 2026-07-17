@@ -1450,19 +1450,18 @@ input:focus, textarea:focus, select:focus {
 
 /* ----------------------------------------------------
    SMOOTH FULLSCREEN SCROLL SNAPPING (min-width: 1024px)
+   proximity = snaps gently when near a section edge,
+   never force-jumps like mandatory does.
    ---------------------------------------------------- */
 @media (min-width: 1024px) {
   html {
-    scroll-snap-type: y mandatory;
+    scroll-snap-type: y proximity;
     scroll-behavior: smooth;
   }
 
-  /* Target landing page sections for scroll snap panels */
-  .homepage-container > section,
-  .site-footer {
+  /* Each homepage section fills exactly one screen */
+  .homepage-container > section {
     scroll-snap-align: start;
-    scroll-snap-stop: always;
-    height: 100vh;
     min-height: 100vh;
     display: flex;
     flex-direction: column;
@@ -1470,8 +1469,6 @@ input:focus, textarea:focus, select:focus {
     box-sizing: border-box;
     padding-top: 85px;
     padding-bottom: 40px;
-    margin: 0;
-    overflow: hidden;
   }
 
   /* Specific adjustments for clean fullscreen layout spacing */
@@ -1479,7 +1476,7 @@ input:focus, textarea:focus, select:focus {
     padding-top: 100px;
   }
   .context {
-    border: 0; /* Remove flat borders for clean screen transition */
+    border: 0;
     padding-top: 85px;
   }
   .capabilities {
@@ -1490,8 +1487,6 @@ input:focus, textarea:focus, select:focus {
     gap: 16px;
   }
   .site-footer {
-    height: 50vh;
-    min-height: 50vh;
     scroll-snap-align: end;
   }
 }
