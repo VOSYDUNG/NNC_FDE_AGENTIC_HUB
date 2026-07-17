@@ -42,6 +42,12 @@ export function BookingPage({ config }: { config: RuntimeConfig }) {
   const [busy, setBusy] = useState(false);
   const [shake, setShake] = useState(false);
 
+  const titleText = "Đặt lịch làm việc cùng R&D";
+  const subtitleText = "Đề xuất thời gian và gửi trước tài liệu nghiên cứu trước cuộc họp. Vui lòng điền thông tin chi tiết dưới đây để bộ phận chuyên trách sắp xếp lịch.";
+  
+  const titleFallFlags = useMemo(() => titleText.split('').map(() => Math.random() < 0.6), []);
+  const subtitleFallFlags = useMemo(() => subtitleText.split('').map(() => Math.random() < 0.6), []);
+
   useEffect(() => {
     if (form.priority === 'critical') {
       setShake(true);
@@ -119,13 +125,19 @@ export function BookingPage({ config }: { config: RuntimeConfig }) {
       <div className="page-heading">
         <span className="section-kicker">LỊCH LÀM VIỆC &amp; HỢP TÁC</span>
         <h1 className="animated-heading">
-          {"Đặt lịch làm việc cùng R&D".split('').map((char, i) => (
-            <span key={i} className={`letter ${char === ' ' ? 'space' : ''}`} style={{ '--i': i } as React.CSSProperties}>
+          {titleText.split('').map((char, i) => (
+            <span key={`t-${i}`} className={`letter ${char === ' ' ? 'space' : ''} ${titleFallFlags[i] ? 'will-fall' : 'will-stay'}`} style={{ '--i': i } as React.CSSProperties}>
               {char}
             </span>
           ))}
         </h1>
-        <p>Đề xuất thời gian và gửi trước tài liệu nghiên cứu trước cuộc họp. Vui lòng điền thông tin chi tiết dưới đây để bộ phận chuyên trách sắp xếp lịch.</p>
+        <p className="animated-heading subtitle">
+          {subtitleText.split('').map((char, i) => (
+            <span key={`s-${i}`} className={`letter ${char === ' ' ? 'space' : ''} ${subtitleFallFlags[i] ? 'will-fall' : 'will-stay'}`} style={{ '--i': i } as React.CSSProperties}>
+              {char}
+            </span>
+          ))}
+        </p>
       </div>
 
       {!services && (
