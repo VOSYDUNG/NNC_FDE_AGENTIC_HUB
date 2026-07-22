@@ -141,13 +141,6 @@ export function Shell() {
           >
             Đào tạo Agent
           </a>
-          <NavLink 
-            to="/crm"
-            onMouseEnter={playHoverSound}
-            onClick={playClickSound}
-          >
-            CRM
-          </NavLink>
         </nav>
       </header>
 
