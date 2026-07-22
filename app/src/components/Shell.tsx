@@ -134,13 +134,6 @@ export function Shell() {
           >
             Đặt lịch
           </NavLink>
-          <a 
-            href="/mua"
-            onMouseEnter={playHoverSound}
-            onClick={playClickSound}
-          >
-            White Lotus
-          </a>
         </nav>
       </header>
 

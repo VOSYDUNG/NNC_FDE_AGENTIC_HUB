@@ -46,11 +46,11 @@ app.post(['/api/bai13/white-lotus-order', '/api/bai13/submit'], async (req, res)
   const leadRef = db.collection('salesLeads').doc();
   const fullName = data.ho_ten;
   const phone = normalizePhone(data.dien_thoai);
-  const campaignSlug = data.campaign_slug || 'white-lotus';
+  const campaignSlug = data.campaign_slug || 'nnc-fde-agentic-hub';
 
   await leadRef.set({
     campaignSlug,
-    productName: 'White Lotus',
+    productName: 'NNC FDE Agentic Hub',
     fullName,
     email: data.email,
     phone,
@@ -65,14 +65,14 @@ app.post(['/api/bai13/white-lotus-order', '/api/bai13/submit'], async (req, res)
   try {
     const mailer = createMailer();
     const safeName = escapeHtml(fullName);
-    const subject = `Xác nhận đăng ký chương trình White Lotus — ${fullName}`;
+    const subject = `Xác nhận đăng ký chương trình NNC FDE Agentic Hub — ${fullName}`;
     await mailer.sendMail({
       from: process.env.MAIL_FROM || process.env.SMTP_USER,
       to: data.email,
       replyTo: process.env.BOOKING_ADMIN_EMAIL || process.env.SMTP_USER,
       subject,
-      text: `Xin chào ${fullName},\n\nCảm ơn ${fullName} đã đăng ký chương trình White Lotus. NNC đã ghi nhận thông tin.\n\nMã yêu cầu: ${leadRef.id}\n\nTrân trọng,\nNNC Pharma`,
-      html: `<p>Xin chào <strong>${safeName}</strong>,</p><p>Cảm ơn <strong>${safeName}</strong> đã đăng ký chương trình White Lotus. NNC đã ghi nhận thông tin.</p><p>Mã yêu cầu: <code>${leadRef.id}</code></p><p>Trân trọng,<br>NNC Pharma</p>`
+      text: `Xin chào ${fullName},\n\nCảm ơn ${fullName} đã đăng ký chương trình NNC FDE Agentic Hub. NNC đã ghi nhận thông tin.\n\nMã yêu cầu: ${leadRef.id}\n\nTrân trọng,\nNNC`,
+      html: `<p>Xin chào <strong>${safeName}</strong>,</p><p>Cảm ơn <strong>${safeName}</strong> đã đăng ký chương trình NNC FDE Agentic Hub. NNC đã ghi nhận thông tin.</p><p>Mã yêu cầu: <code>${leadRef.id}</code></p><p>Trân trọng,<br>NNC</p>`
     });
     await leadRef.update({ emailStatus: 'sent', emailSentAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
   } catch (error) {

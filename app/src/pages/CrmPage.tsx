@@ -39,7 +39,7 @@ export function CrmPage({ config }: { config: RuntimeConfig }) {
       <div className="page-heading">
         <span className="section-kicker">CUSTOMER INTERACTION</span>
         <h1>Hệ thống Quản trị Khách hàng</h1>
-        <p>Danh sách thông tin khách hàng đăng ký từ chiến dịch trực tuyến White Lotus. Chỉ nhân viên vận hành được cấp quyền truy cập để cập nhật trạng thái liên hệ.</p>
+        <p>Danh sách thông tin khách hàng đăng ký từ chiến dịch NNC FDE Agentic Hub. Chỉ nhân viên vận hành được cấp quyền truy cập để cập nhật trạng thái liên hệ.</p>
       </div>
 
       {!user && (
@@ -88,7 +88,7 @@ export function CrmPage({ config }: { config: RuntimeConfig }) {
                     📞 {lead.phone}
                   </p>
                   <p style={{ marginTop: '10px', fontSize: '0.82rem' }}>
-                    <strong>Chiến dịch:</strong> {lead.campaignSlug || 'White Lotus'}
+                    <strong>Chiến dịch:</strong> {lead.campaignSlug || 'NNC FDE Agentic Hub'}
                   </p>
                 </div>
                 <div className="admin-actions">
