@@ -234,7 +234,7 @@ export function HomePage({ config }: { config: RuntimeConfig }) {
           </div>
           <div className="fp-col">
             <span className="section-kicker">DỰ ÁN R&amp;D</span>
-            <h2 className="section-title">Các nhánh đang phát triển</h2>
+            <h2 className="section-title">Dự án tiêu biểu</h2>
             <div className="project-list project-compact">
               {projects.map((project, index) => (
                 <article key={project.name} className="project-row" onMouseEnter={playHoverSound}>
