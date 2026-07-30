@@ -1,10 +1,22 @@
-// Target Domain Model Interfaces for NNC FDE Personal CRM & Agent Operations OS
+// NNC FDE Agentic Value CRM · Bài 19 v2.4 Target Domain Models
 
+export type UserRoleType = 'OWNER' | 'COLLABORATOR' | 'VIEWER' | 'SERVICE' | 'PUBLIC_VISITOR';
 export type RelationshipStatus = 'active' | 'inactive' | 'archived';
-export type IntakeType = 'booking' | 'contact_request' | 'training_request' | 'interview' | 'check_in' | 'manual';
+export type IntakeType = 'booking' | 'contact_request' | 'training_request' | 'interview' | 'check_in' | 'csv_import' | 'webhook' | 'manual';
 export type IntakeStatus = 'new' | 'reviewed' | 'converted' | 'closed' | 'spam';
 export type PriorityLevel = 'low' | 'normal' | 'high' | 'urgent' | 'critical';
 
+// User & Role
+export interface UserRole {
+  id: string;
+  email: string;
+  displayName: string;
+  role: UserRoleType;
+  active: boolean;
+  invitedAt: string;
+}
+
+// Person & Organization
 export interface Person {
   id: string;
   displayName: string;
@@ -41,11 +53,50 @@ export interface Organization {
   updatedAt: string;
 }
 
+// Value Opportunity & 4-Column Pipeline
+export type PipelineStageId = 'stage_1_potential' | 'stage_2_clarifying' | 'stage_3_proposed' | 'stage_4_committed';
+
+export interface ValueOpportunity {
+  id: string;
+  personId: string;
+  organizationId: string | null;
+  title: string;
+  description: string;
+  source: string; // e.g. /dat-lich, /mua, CSV, Webhook
+  category: 'AI_OS_DISCOVERY' | 'AGENT_TRAINING' | 'TECHNICAL_CONSULTATION' | 'COLLABORATION' | 'GENERAL';
+  estimatedFinancialValue: number; // 0 if non-commercial
+  strategicImpact: number; // 1-10
+  operationalImpact: number; // 1-10
+  learningValue: number; // 1-10
+  riskReduction: number; // 1-10
+  implementationEffort: number; // 1-10
+  expectedOutcome: string;
+  pipelineStageId: PipelineStageId;
+  assignedOwnerId: string;
+  assignedQueue: string;
+  priority: PriorityLevel;
+  status: 'active' | 'paused' | 'unqualified' | 'completed' | 'archived';
+  createdAt: string;
+  updatedAt: string;
+  stageEnteredAt: string;
+}
+
+export interface StageHistory {
+  id: string;
+  opportunityId: string;
+  fromStage: PipelineStageId;
+  toStage: PipelineStageId;
+  movedBy: string; // user email or agent name
+  reason: string;
+  timestamp: string;
+}
+
+// Intake Inbox & Duplicate Candidates
 export interface Intake {
   id: string;
   type: IntakeType;
   personId: string | null;
-  source: 'public_form' | 'owner_entry' | 'import' | 'agent';
+  source: string;
   subject: string;
   body: string | null;
   status: IntakeStatus;
@@ -53,178 +104,165 @@ export interface Intake {
   requestedAt: string;
   assignedTo: string;
   linkedEntity: {
-    type: 'booking' | 'engagement' | 'agent' | 'project' | 'goal' | null;
+    type: 'booking' | 'opportunity' | 'agent' | 'project' | 'goal' | null;
     id: string | null;
   };
   createdAt: string;
 }
 
-export interface Commitment {
+export interface DuplicateCandidate {
   id: string;
-  personId: string | null;
-  projectId: string | null;
-  description: string;
-  ownerId: string;
-  dueAt: string | null;
-  status: 'open' | 'done' | 'cancelled';
-  sourceEventId: string | null;
+  existingPersonId: string;
+  incomingData: {
+    name: string;
+    email: string;
+    phone: string;
+    source: string;
+  };
+  matchedBy: 'normalizedEmail' | 'normalizedPhone';
+  status: 'pending_review' | 'merged' | 'rejected_as_distinct';
   createdAt: string;
 }
 
-export interface RelationshipEvent {
+// Routing Rules
+export interface RoutingRule {
   id: string;
-  personId: string;
-  type: 'booking' | 'meeting' | 'message' | 'note' | 'training' | 'interview' | 'decision' | 'follow_up';
-  occurredAt: string;
-  title: string;
-  summary: string | null;
-  createdBy: 'owner' | 'system' | 'agent';
-  visibility: 'owner_only' | 'participant_visible';
+  ruleName: string;
+  category: string;
+  minFinancialValue: number;
+  minStrategicImpact: number;
+  targetQueue: string;
+  targetOwner: string;
+  priority: PriorityLevel;
+  active: boolean;
+  order: number;
 }
 
-// Agent Domain
-export type AgentStatus = 'draft' | 'testing' | 'active' | 'paused' | 'retired';
+// Risk Alerts
+export type RiskType = 'HIGH_VALUE_STALLED' | 'HIGH_IMPACT_UNOWNED' | 'RESPONSE_OVERDUE' | 'FOLLOWUP_OVERDUE' | 'COMMITMENT_RISK';
 
-export interface Agent {
+export interface RiskAlert {
   id: string;
+  ruleKey: RiskType;
+  opportunityId: string;
+  personId: string | null;
+  severity: 'low' | 'medium' | 'high' | 'critical';
+  explanation: string;
+  recommendedAction: string;
+  ownerId: string;
+  status: 'open' | 'mitigated' | 'resolved';
+  telegramSent: boolean;
+  createdAt: string;
+}
+
+// Automated Status Communication
+export type CommTriggerType = 'REQUEST_RECEIVED' | 'CLARIFICATION_REQUIRED' | 'VALUE_PROPOSAL_READY' | 'ENGAGEMENT_COMMITTED' | 'DELIVERY_IN_PROGRESS' | 'ENGAGEMENT_COMPLETED';
+
+export interface CommunicationJob {
+  id: string;
+  triggerEvent: CommTriggerType;
+  opportunityId: string;
+  recipientEmail: string;
+  recipientName: string;
+  subject: string;
+  bodyText: string;
+  bodyHtml: string;
+  status: 'pending' | 'sent' | 'failed';
+  attemptCount: number;
+  lastError: string | null;
+  createdAt: string;
+  sentAt: string | null;
+}
+
+// Product Agents (Layer 3)
+export type ProductAgentType = 'PA-01' | 'PA-02' | 'PA-03' | 'PA-04' | 'PA-05' | 'PA-06';
+
+export interface ProductAgentProfile {
+  id: string;
+  agentCode: ProductAgentType;
   name: string;
   purpose: string;
-  ownerId: string;
-  agentType: 'domain' | 'orchestrator' | 'utility';
-  parentProgram: 'NNC_AI_OS';
-  status: AgentStatus;
-  currentVersionId: string | null;
-  createdAt: string;
-  updatedAt: string;
+  allowedTools: string[];
+  maxStepsPerRun: number;
+  status: 'active' | 'paused';
 }
 
-export interface AgentVersion {
+export type SideEffectLevel = 'READ_ONLY' | 'LOW_RISK_WRITE' | 'PROTECTED_WRITE' | 'EXTERNAL_COMMUNICATION' | 'DESTRUCTIVE';
+
+export interface ToolDefinition {
+  toolId: string;
+  name: string;
+  description: string;
+  sideEffectLevel: SideEffectLevel;
+  requiresHumanApproval: boolean;
+}
+
+export type AgentRunStatus = 'CREATED' | 'CONTEXT_LOADING' | 'PLANNING' | 'WAITING_APPROVAL' | 'EXECUTING' | 'OBSERVING' | 'REPLANNING' | 'COMPLETED' | 'BLOCKED' | 'FAILED' | 'CANCELLED';
+
+export interface AgentGoal {
   id: string;
-  agentId: string;
-  version: string;
-  systemPrompt: string;
-  modelConfig: Record<string, unknown>;
-  acceptanceCriteria: Array<{ id: string; title: string }>;
-  changelog: string;
-  status: 'draft' | 'candidate' | 'approved' | 'rejected';
+  opportunityId: string;
+  personId: string;
+  agentCode: ProductAgentType;
+  goalStatement: string;
+  status: 'active' | 'completed' | 'cancelled';
   createdAt: string;
+}
+
+export interface AgentPlan {
+  id: string;
+  goalId: string;
+  currentStateSummary: string;
+  missingFacts: string[];
+  proposedSteps: Array<{
+    stepNumber: number;
+    action: string;
+    toolId: string;
+    sideEffectLevel: SideEffectLevel;
+    requiresApproval: boolean;
+  }>;
+  createdAt: string;
+}
+
+export interface ApprovalRequest {
+  id: string;
+  runId: string;
+  goalId: string;
+  toolId: string;
+  toolName: string;
+  proposedAction: string;
+  sideEffectLevel: SideEffectLevel;
+  status: 'pending' | 'approved' | 'rejected';
+  requestedAt: string;
+  reviewedAt: string | null;
+  reviewedBy: string | null;
 }
 
 export interface AgentRun {
   id: string;
-  agentId: string;
-  agentVersionId: string;
-  runType: 'test' | 'course_demo' | 'pilot' | 'production';
-  status: 'queued' | 'running' | 'completed' | 'failed' | 'cancelled';
+  goalId: string;
+  planId: string;
+  agentCode: ProductAgentType;
+  status: AgentRunStatus;
+  currentStepIndex: number;
+  observations: string[];
+  approvals: ApprovalRequest[];
+  evidenceId: string | null;
   startedAt: string;
   completedAt: string | null;
-  metrics: { executionTimeMs: number; tokensUsed?: number };
-  error: string | null;
 }
 
-export interface AgentEvaluation {
+export interface AgentEvidence {
   id: string;
-  agentRunId: string;
-  evaluator: 'owner' | 'leader_agent' | 'automated_test';
-  verdict: 'pass' | 'fail' | 'needs_review';
-  criteriaResults: Array<{ criteriaId: string; pass: boolean; note?: string }>;
-  notes: string | null;
-  createdAt: string;
-}
-
-// Goals & OKRs Domain
-export interface Objective {
-  id: string;
-  title: string;
-  description: string | null;
-  cycle: string;
-  ownerId: string;
-  status: 'draft' | 'active' | 'at_risk' | 'completed' | 'cancelled';
-  progress: number; // 0-100
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface KeyResult {
-  id: string;
-  objectiveId: string;
-  title: string;
-  metricType: 'number' | 'percentage' | 'milestone' | 'boolean';
-  baseline: number;
-  target: number;
-  current: number;
-  unit: string;
-  status: 'not_started' | 'on_track' | 'at_risk' | 'off_track' | 'completed';
-  updatedAt: string;
-}
-
-// Projects & Work Items
-export interface Project {
-  id: string;
-  title: string;
-  objectiveId: string | null;
-  startAt: string | null;
-  targetAt: string | null;
-  status: 'planned' | 'active' | 'at_risk' | 'completed' | 'paused' | 'cancelled';
-  summary: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface WorkItem {
-  id: string;
-  projectId: string | null;
-  keyResultId: string | null;
-  title: string;
-  description: string | null;
-  status: 'backlog' | 'todo' | 'in_progress' | 'blocked' | 'review' | 'done';
-  priority: PriorityLevel;
-  ownerType: 'human' | 'agent';
-  ownerId: string;
-  dueAt: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface Blocker {
-  id: string;
-  workItemId: string | null;
-  projectId: string | null;
-  description: string;
-  severity: 'low' | 'medium' | 'high' | 'critical';
-  ownerId: string | null;
-  status: 'open' | 'mitigated' | 'resolved' | 'accepted';
-  createdAt: string;
-}
-
-export interface CheckIn {
-  id: string;
-  subjectType: 'objective' | 'key_result' | 'project' | 'work_item' | 'agent';
-  subjectId: string;
-  actorId: string;
-  progress: number | null;
-  summary: string;
-  risks: string[];
-  nextActions: string[];
-  createdAt: string;
-}
-
-export interface Decision {
-  id: string;
-  title: string;
-  context: string;
-  decision: string;
-  decisionMaker: string;
-  status: 'proposed' | 'approved' | 'rejected' | 'superseded';
-  decidedAt: string;
-  createdAt: string;
-}
-
-export interface EvidenceItem {
-  id: string;
-  type: 'screenshot' | 'test_log' | 'url' | 'document' | 'metric' | 'approval';
-  title: string;
-  description: string | null;
-  storageRef: string;
+  runId: string;
+  goalId: string;
+  opportunityId: string;
+  goalStatement: string;
+  boundedSourcesUsed: string[];
+  planSummary: string;
+  toolsExecuted: string[];
+  approvalsObtained: string[];
+  outputSummary: string;
+  status: 'verified_pass' | 'failed' | 'needs_review';
   capturedAt: string;
 }

@@ -1,24 +1,45 @@
 import type {
-  Agent,
-  AgentEvaluation,
+  AgentEvidence,
+  AgentGoal,
+  AgentPlan,
   AgentRun,
-  AgentVersion,
-  Blocker,
-  CheckIn,
-  Commitment,
-  Decision,
-  EvidenceItem,
+  ApprovalRequest,
+  CommunicationJob,
+  DuplicateCandidate,
   Intake,
-  KeyResult,
-  Objective,
   Organization,
   Person,
-  Project,
-  RelationshipEvent,
-  WorkItem
+  PipelineStageId,
+  ProductAgentProfile,
+  RiskAlert,
+  RoutingRule,
+  StageHistory,
+  ToolDefinition,
+  UserRole,
+  ValueOpportunity
 } from '../types/os';
 
-// Initial Mock Seed Data (Visible to Owner, clearly labeled as seed/prototype until live populated)
+// 1. Initial User Roles (RBAC B19-02)
+export const initialUserRoles: UserRole[] = [
+  {
+    id: 'role-owner',
+    email: 'dungvs11102002@gmail.com',
+    displayName: 'Võ Sỹ Dũng',
+    role: 'OWNER',
+    active: true,
+    invitedAt: '2026-07-01T00:00:00Z'
+  },
+  {
+    id: 'role-sponsor',
+    email: 'sponsor@nnc.vn',
+    displayName: 'Sếp NNC',
+    role: 'COLLABORATOR',
+    active: true,
+    invitedAt: '2026-07-01T00:00:00Z'
+  }
+];
+
+// 2. Initial Persons & Organizations
 export const initialPersons: Person[] = [
   {
     id: 'person-01',
@@ -29,15 +50,15 @@ export const initialPersons: Person[] = [
     primaryPhone: '0901234567',
     normalizedPhone: '0901234567',
     organizationId: 'org-01',
-    roles: ['OWNER', 'FDE Operator'],
+    roles: ['OWNER', 'FDE Technical Operator'],
     relationshipTypes: ['Self', 'Operator'],
     sourceRefs: [{ source: 'system', id: 'owner' }],
     status: 'active',
     tags: ['Owner', 'AI R&D', 'FDE'],
     ownerId: 'dungvs11102002@gmail.com',
-    consent: { communication: true, dataProcessing: true, capturedAt: new Date().toISOString() },
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString()
+    consent: { communication: true, dataProcessing: true, capturedAt: '2026-07-01T00:00:00Z' },
+    createdAt: '2026-07-01T00:00:00Z',
+    updatedAt: '2026-07-30T12:00:00Z'
   },
   {
     id: 'person-02',
@@ -54,9 +75,28 @@ export const initialPersons: Person[] = [
     status: 'active',
     tags: ['Executive', 'Sponsor', 'NNC'],
     ownerId: 'dungvs11102002@gmail.com',
-    consent: { communication: true, dataProcessing: true, capturedAt: new Date().toISOString() },
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString()
+    consent: { communication: true, dataProcessing: true, capturedAt: '2026-07-01T00:00:00Z' },
+    createdAt: '2026-07-01T00:00:00Z',
+    updatedAt: '2026-07-30T12:00:00Z'
+  },
+  {
+    id: 'person-03',
+    displayName: 'Bác sĩ Khammani',
+    normalizedName: 'bac si khammani',
+    primaryEmail: 'khammani@laos-health.gov.la',
+    normalizedEmail: 'khammani@laos-health.gov.la',
+    primaryPhone: '0205551234',
+    normalizedPhone: '0205551234',
+    organizationId: 'org-02',
+    roles: ['CLINIC_PARTNER'],
+    relationshipTypes: ['Healthcare Partner'],
+    sourceRefs: [{ source: '/dat-lich', id: 'book-102' }],
+    status: 'active',
+    tags: ['Laos Pharma', 'Clinic Partner'],
+    ownerId: 'dungvs11102002@gmail.com',
+    consent: { communication: true, dataProcessing: true, capturedAt: '2026-07-20T00:00:00Z' },
+    createdAt: '2026-07-20T00:00:00Z',
+    updatedAt: '2026-07-30T12:00:00Z'
   }
 ];
 
@@ -67,224 +107,392 @@ export const initialOrganizations: Organization[] = [
     normalizedName: 'nnc pharma & technology',
     domain: 'nnc.vn',
     industry: 'AI & Pharmaceutical Tech',
-    relationshipType: 'Internal Company',
+    relationshipType: 'Internal Enterprise',
     status: 'active',
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString()
+    createdAt: '2026-07-01T00:00:00Z',
+    updatedAt: '2026-07-30T12:00:00Z'
+  },
+  {
+    id: 'org-02',
+    name: 'Vientiane Central Hospital',
+    normalizedName: 'vientiane central hospital',
+    domain: 'laos-health.gov.la',
+    industry: 'Healthcare & Hospital Logistics',
+    relationshipType: 'External Client Partner',
+    status: 'active',
+    createdAt: '2026-07-20T00:00:00Z',
+    updatedAt: '2026-07-30T12:00:00Z'
   }
 ];
 
+// 3. 4-Column Drag-and-Drop Value Pipeline Initial Opportunities (B19-04 & Value CRM)
+export const initialValueOpportunities: ValueOpportunity[] = [
+  {
+    id: 'opp-01',
+    personId: 'person-01',
+    organizationId: 'org-01',
+    title: 'Hệ thống hóa FDE Personal CRM & Agent OS',
+    description: 'Triển khai hệ thống điều hành cá nhân tích hợp Value CRM và Agent Operations cho Võ Sỹ Dũng',
+    source: '/dat-lich',
+    category: 'AI_OS_DISCOVERY',
+    estimatedFinancialValue: 0, // Non-commercial internal R&D
+    strategicImpact: 10,
+    operationalImpact: 9,
+    learningValue: 10,
+    riskReduction: 8,
+    implementationEffort: 5,
+    expectedOutcome: 'Hệ thống Value CRM vận hành hoàn chỉnh với 4 cột pipeline và Agentic runtime',
+    pipelineStageId: 'stage_4_committed',
+    assignedOwnerId: 'dungvs11102002@gmail.com',
+    assignedQueue: 'AI_OS_QUEUE',
+    priority: 'critical',
+    status: 'active',
+    createdAt: '2026-07-01T00:00:00Z',
+    updatedAt: '2026-07-30T12:00:00Z',
+    stageEnteredAt: '2026-07-25T00:00:00Z'
+  },
+  {
+    id: 'opp-02',
+    personId: 'person-03',
+    organizationId: 'org-02',
+    title: 'Thử nghiệm AI Agent Kiểm kê Dược phẩm Lào',
+    description: 'Hỗ trợ tự động hóa luân chuyển chuỗi cung ứng dược phẩm tại Bệnh viện Vientiane Central',
+    source: '/dat-lich',
+    category: 'TECHNICAL_CONSULTATION',
+    estimatedFinancialValue: 150000000, // 150M VND estimated contract
+    strategicImpact: 9,
+    operationalImpact: 9,
+    learningValue: 8,
+    riskReduction: 7,
+    implementationEffort: 6,
+    expectedOutcome: 'Báo cáo thử nghiệm khả thi và kế hoạch phân phối dược phẩm tự động',
+    pipelineStageId: 'stage_3_proposed',
+    assignedOwnerId: 'dungvs11102002@gmail.com',
+    assignedQueue: 'HEALTHCARE_QUEUE',
+    priority: 'high',
+    status: 'active',
+    createdAt: '2026-07-20T00:00:00Z',
+    updatedAt: '2026-07-30T12:00:00Z',
+    stageEnteredAt: '2026-07-28T00:00:00Z'
+  },
+  {
+    id: 'opp-03',
+    personId: 'person-02',
+    organizationId: 'org-01',
+    title: 'Chương trình Đào tạo FDE Agentic Systems cho Đội ngũ R&D',
+    description: 'Khóa huấn luyện thực chiến xây dựng AI Agents theo chuẩn NNC AI OS',
+    source: '/mua',
+    category: 'AGENT_TRAINING',
+    estimatedFinancialValue: 50000000,
+    strategicImpact: 8,
+    operationalImpact: 8,
+    learningValue: 9,
+    riskReduction: 6,
+    implementationEffort: 4,
+    expectedOutcome: 'Cấp chứng nhận FDE Agentic Developer cho 10 kĩ sư R&D',
+    pipelineStageId: 'stage_2_clarifying',
+    assignedOwnerId: 'dungvs11102002@gmail.com',
+    assignedQueue: 'TRAINING_QUEUE',
+    priority: 'normal',
+    status: 'active',
+    createdAt: '2026-07-26T00:00:00Z',
+    updatedAt: '2026-07-30T12:00:00Z',
+    stageEnteredAt: '2026-07-26T00:00:00Z'
+  }
+];
+
+export const initialStageHistories: StageHistory[] = [
+  {
+    id: 'hist-01',
+    opportunityId: 'opp-01',
+    fromStage: 'stage_3_proposed',
+    toStage: 'stage_4_committed',
+    movedBy: 'dungvs11102002@gmail.com',
+    reason: 'Đã hoàn thành duyệt Kế hoạch khôi phục v2.4',
+    timestamp: '2026-07-30T14:40:00Z'
+  }
+];
+
+// 4. Multi-Source Intakes (B19-01)
 export const initialIntakes: Intake[] = [
   {
     id: 'intake-101',
     type: 'booking',
     personId: 'person-01',
-    source: 'public_form',
+    source: '/dat-lich',
     subject: 'Đề nghị họp R&D AI Agent Systems',
     body: 'Thảo luận về kiến trúc AI-Native Operations System',
     status: 'reviewed',
-    priority: 'high',
-    requestedAt: new Date().toISOString(),
+    priority: 'critical',
+    requestedAt: '2026-07-28T09:00:00Z',
     assignedTo: 'dungvs11102002@gmail.com',
-    linkedEntity: { type: 'booking', id: 'book-01' },
-    createdAt: new Date().toISOString()
-  }
-];
-
-export const initialAgents: Agent[] = [
-  {
-    id: 'agent-ao00',
-    name: 'AO-00 Agent OS Program Integrator',
-    purpose: 'Audits requirement completeness, enforces file ownership and verifies integration gates.',
-    ownerId: 'dungvs11102002@gmail.com',
-    agentType: 'orchestrator',
-    parentProgram: 'NNC_AI_OS',
-    status: 'active',
-    currentVersionId: 'ver-ao00-v1',
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString()
+    linkedEntity: { type: 'opportunity', id: 'opp-01' },
+    createdAt: '2026-07-28T09:00:00Z'
   },
   {
-    id: 'agent-l0',
-    name: 'L0 Codebase & Architecture Leader',
-    purpose: 'Maps repository facts, manages architecture decisions, and controls shared file locks.',
-    ownerId: 'dungvs11102002@gmail.com',
-    agentType: 'domain',
-    parentProgram: 'NNC_AI_OS',
-    status: 'active',
-    currentVersionId: 'ver-l0-v1',
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString()
+    id: 'intake-102',
+    type: 'contact_request',
+    personId: 'person-03',
+    source: '/dat-lich',
+    subject: 'Tư vấn Chuỗi cung ứng Dược phẩm Bệnh viện Vientiane',
+    body: 'Cần hỗ trợ kiểm kê tự động xuất nhập tồn dược phẩm',
+    status: 'reviewed',
+    priority: 'high',
+    requestedAt: '2026-07-29T10:30:00Z',
+    assignedTo: 'dungvs11102002@gmail.com',
+    linkedEntity: { type: 'opportunity', id: 'opp-02' },
+    createdAt: '2026-07-29T10:30:00Z'
   }
 ];
 
-export const initialAgentVersions: AgentVersion[] = [
+export const initialDuplicateCandidates: DuplicateCandidate[] = [];
+
+// 5. Configurable Routing Rules (B19-03)
+export const initialRoutingRules: RoutingRule[] = [
   {
-    id: 'ver-ao00-v1',
-    agentId: 'agent-ao00',
-    version: '1.0.0',
-    systemPrompt: 'You are Agent OS. Own requirement completeness, dependencies, gates and integration.',
-    modelConfig: { model: 'Gemini 3.6 Flash (High)', temperature: 0.2 },
-    acceptanceCriteria: [{ id: 'AC-1', title: 'Full requirement ledger traceability' }],
-    changelog: 'Initial production baseline for NNC FDE OS v1.0',
-    status: 'approved',
-    createdAt: new Date().toISOString()
+    id: 'rule-01',
+    ruleName: 'Định tuyến Ưu tiên AI OS Discovery',
+    category: 'AI_OS_DISCOVERY',
+    minFinancialValue: 0,
+    minStrategicImpact: 8,
+    targetQueue: 'AI_OS_QUEUE',
+    targetOwner: 'dungvs11102002@gmail.com',
+    priority: 'critical',
+    active: true,
+    order: 1
+  },
+  {
+    id: 'rule-02',
+    ruleName: 'Định tuyến Đào tạo Agent',
+    category: 'AGENT_TRAINING',
+    minFinancialValue: 0,
+    minStrategicImpact: 5,
+    targetQueue: 'TRAINING_QUEUE',
+    targetOwner: 'dungvs11102002@gmail.com',
+    priority: 'normal',
+    active: true,
+    order: 2
+  }
+];
+
+// 6. Risk Alerts (B19-05 & Risk Sentinel PA-04)
+export const initialRiskAlerts: RiskAlert[] = [
+  {
+    id: 'risk-01',
+    ruleKey: 'FOLLOWUP_OVERDUE',
+    opportunityId: 'opp-03',
+    personId: 'person-02',
+    severity: 'medium',
+    explanation: 'Cơ hội đào tạo Agent chưa có tương tác thêm trong 4 ngày qua.',
+    recommendedAction: 'Gửi email làm rõ nhu cầu đào tạo R&D cho Sếp NNC',
+    ownerId: 'dungvs11102002@gmail.com',
+    status: 'open',
+    telegramSent: false,
+    createdAt: '2026-07-30T10:00:00Z'
+  }
+];
+
+// 7. Automated Status Communication Jobs (B19-06 & Communication Agent PA-05)
+export const initialCommunicationJobs: CommunicationJob[] = [
+  {
+    id: 'comm-job-01',
+    triggerEvent: 'REQUEST_RECEIVED',
+    opportunityId: 'opp-01',
+    recipientEmail: 'dungvs11102002@gmail.com',
+    recipientName: 'Võ Sỹ Dũng',
+    subject: 'Xác nhận tiếp nhận Đề xuất FDE Agentic Value CRM',
+    bodyText: 'Xin chào Võ Sỹ Dũng, NNC đã ghi nhận yêu cầu triển khai v2.4.',
+    bodyHtml: '<p>Xin chào <strong>Võ Sỹ Dũng</strong>, NNC đã ghi nhận yêu cầu triển khai v2.4.</p>',
+    status: 'sent',
+    attemptCount: 1,
+    lastError: null,
+    createdAt: '2026-07-28T09:05:00Z',
+    sentAt: '2026-07-28T09:05:05Z'
+  }
+];
+
+// 8. Product Runtime Agents (Layer 3: PA-01 to PA-06)
+export const initialProductAgentProfiles: ProductAgentProfile[] = [
+  {
+    id: 'pa-01',
+    agentCode: 'PA-01',
+    name: 'Value Intake Agent',
+    purpose: 'Phân tích yêu cầu tiếp nhận inbound, kiểm tra trường thiếu và đề xuất khởi tạo ValueOpportunity.',
+    allowedTools: ['tool_read_context', 'tool_check_duplicates', 'tool_propose_opportunity'],
+    maxStepsPerRun: 5,
+    status: 'active'
+  },
+  {
+    id: 'pa-02',
+    agentCode: 'PA-02',
+    name: 'Opportunity Planning Agent',
+    purpose: 'Lập kế hoạch các bước tiếp theo để thúc đẩy cơ hội tiến sang giai đoạn Cam kết Giá trị.',
+    allowedTools: ['tool_read_context', 'tool_plan_next_actions', 'tool_propose_stage_move'],
+    maxStepsPerRun: 8,
+    status: 'active'
+  },
+  {
+    id: 'pa-03',
+    agentCode: 'PA-03',
+    name: 'Relationship Agent',
+    purpose: 'Theo dõi Person 360, phát hiện cam kết tồn đọng và đề xuất hoạt động tương tác.',
+    allowedTools: ['tool_read_context', 'tool_summarize_history', 'tool_draft_followup'],
+    maxStepsPerRun: 6,
+    status: 'active'
+  },
+  {
+    id: 'pa-04',
+    agentCode: 'PA-04',
+    name: 'Risk Sentinel',
+    purpose: 'Phát hiện rủi ro cơ hội trễ hạn, giải thích nguyên nhân và đề xuất phương án giải cứu.',
+    allowedTools: ['tool_read_context', 'tool_detect_risks', 'tool_trigger_telegram_alert'],
+    maxStepsPerRun: 5,
+    status: 'active'
+  },
+  {
+    id: 'pa-05',
+    agentCode: 'PA-05',
+    name: 'Communication Agent',
+    purpose: 'Soạn thảo email và thông báo cập nhật tiến độ theo chính sách được duyệt.',
+    allowedTools: ['tool_read_context', 'tool_draft_email', 'tool_queue_communication'],
+    maxStepsPerRun: 6,
+    status: 'active'
+  },
+  {
+    id: 'pa-06',
+    agentCode: 'PA-06',
+    name: 'Outcome Review Agent',
+    purpose: 'Đánh giá đầu ra cam kết thực tế so với mục tiêu ban đầu và thu thập bằng chứng.',
+    allowedTools: ['tool_read_context', 'tool_evaluate_outcome', 'tool_capture_evidence'],
+    maxStepsPerRun: 5,
+    status: 'active'
+  }
+];
+
+// 9. Tool Definitions & Side-Effect Policy Engine
+export const initialToolDefinitions: ToolDefinition[] = [
+  {
+    toolId: 'tool_read_context',
+    name: 'Read Bounded CRM Context',
+    description: 'Nạp dữ liệu Person, Opportunity, Timeline mà không có tác động sửa đổi.',
+    sideEffectLevel: 'READ_ONLY',
+    requiresHumanApproval: false
+  },
+  {
+    toolId: 'tool_check_duplicates',
+    name: 'Check Contact Duplicates',
+    description: 'Tìm kiếm ứng viên trùng lặp theo email/phone đã chuẩn hóa.',
+    sideEffectLevel: 'READ_ONLY',
+    requiresHumanApproval: false
+  },
+  {
+    toolId: 'tool_propose_opportunity',
+    name: 'Create Opportunity Draft',
+    description: 'Tạo bản nháp cơ hội giá trị mới trong hộp thư tiếp nhận.',
+    sideEffectLevel: 'LOW_RISK_WRITE',
+    requiresHumanApproval: false
+  },
+  {
+    toolId: 'tool_propose_stage_move',
+    name: 'Propose Stage Move',
+    description: 'Đề xuất chuyển giai đoạn Pipeline đối với cơ hội.',
+    sideEffectLevel: 'PROTECTED_WRITE',
+    requiresHumanApproval: true
+  },
+  {
+    toolId: 'tool_trigger_telegram_alert',
+    name: 'Dispatch Telegram Risk Alert',
+    description: 'Gửi cảnh báo rủi ro trực tiếp qua bot Telegram cho Dũng.',
+    sideEffectLevel: 'EXTERNAL_COMMUNICATION',
+    requiresHumanApproval: false // Policy auto-approved for urgent risk alerts
+  },
+  {
+    toolId: 'tool_queue_communication',
+    name: 'Queue External Email Update',
+    description: 'Đưa email cập nhật trạng thái tới khách hàng vào hàng chờ gửi.',
+    sideEffectLevel: 'EXTERNAL_COMMUNICATION',
+    requiresHumanApproval: true
+  }
+];
+
+// 10. Agentic Runs, Approval Requests & Evidence Store
+export const initialApprovalRequests: ApprovalRequest[] = [
+  {
+    id: 'appr-101',
+    runId: 'run-agt-01',
+    goalId: 'goal-agt-01',
+    toolId: 'tool_propose_stage_move',
+    toolName: 'Propose Stage Move',
+    proposedAction: 'Chuyển cơ hội "Thử nghiệm AI Agent Kiểm kê Dược phẩm Lào" sang cột 4. ĐÃ CAM KẾT',
+    sideEffectLevel: 'PROTECTED_WRITE',
+    status: 'pending',
+    requestedAt: '2026-07-30T14:30:00Z',
+    reviewedAt: null,
+    reviewedBy: null
+  }
+];
+
+export const initialAgentGoals: AgentGoal[] = [
+  {
+    id: 'goal-agt-01',
+    opportunityId: 'opp-02',
+    personId: 'person-03',
+    agentCode: 'PA-02',
+    goalStatement: 'Lập kế hoạch thúc đẩy cơ hội kiểm kê dược phẩm Lào sang giai đoạn Cam kết',
+    status: 'active',
+    createdAt: '2026-07-30T14:25:00Z'
+  }
+];
+
+export const initialAgentPlans: AgentPlan[] = [
+  {
+    id: 'plan-agt-01',
+    goalId: 'goal-agt-01',
+    currentStateSummary: 'Cơ hội đang ở giai đoạn 3. ĐÃ ĐỀ XUẤT GIÁ TRỊ',
+    missingFacts: ['Cần xác nhận lịch họp demo trực tuyến với Ban giám đốc bệnh viện'],
+    proposedSteps: [
+      { stepNumber: 1, action: 'Nạp bối cảnh Person 360 Bác sĩ Khammani', toolId: 'tool_read_context', sideEffectLevel: 'READ_ONLY', requiresApproval: false },
+      { stepNumber: 2, action: 'Soạn thảo email xác nhận lịch demo', toolId: 'tool_queue_communication', sideEffectLevel: 'EXTERNAL_COMMUNICATION', requiresApproval: true },
+      { stepNumber: 3, action: 'Đề xuất chuyển cơ hội sang ĐÃ CAM KẾT', toolId: 'tool_propose_stage_move', sideEffectLevel: 'PROTECTED_WRITE', requiresApproval: true }
+    ],
+    createdAt: '2026-07-30T14:26:00Z'
   }
 ];
 
 export const initialAgentRuns: AgentRun[] = [
   {
-    id: 'run-001',
-    agentId: 'agent-ao00',
-    agentVersionId: 'ver-ao00-v1',
-    runType: 'production',
-    status: 'completed',
-    startedAt: new Date().toISOString(),
-    completedAt: new Date().toISOString(),
-    metrics: { executionTimeMs: 1420, tokensUsed: 3500 },
-    error: null
+    id: 'run-agt-01',
+    goalId: 'goal-agt-01',
+    planId: 'plan-agt-01',
+    agentCode: 'PA-02',
+    status: 'WAITING_APPROVAL',
+    currentStepIndex: 2,
+    observations: ['Đã nạp bối cảnh Person 360 thành công. Đang chờ Owner duyệt đề xuất chuyển giai đoạn.'],
+    approvals: [initialApprovalRequests[0]],
+    evidenceId: null,
+    startedAt: '2026-07-30T14:26:00Z',
+    completedAt: null
   }
 ];
 
-export const initialAgentEvaluations: AgentEvaluation[] = [
+export const initialAgentEvidences: AgentEvidence[] = [
   {
-    id: 'eval-001',
-    agentRunId: 'run-001',
-    evaluator: 'automated_test',
-    verdict: 'pass',
-    criteriaResults: [{ criteriaId: 'AC-1', pass: true, note: 'Ledger verified completely' }],
-    notes: 'Phase 0 Discovery Audit passed with 100% facts accuracy.',
-    createdAt: new Date().toISOString()
+    id: 'evi-run-01',
+    runId: 'run-agt-00',
+    goalId: 'goal-agt-00',
+    opportunityId: 'opp-01',
+    goalStatement: 'Tích hợp 4 cột Value Pipeline & hệ thống hóa Agentic Value CRM',
+    boundedSourcesUsed: ['Person-01', 'Opp-01', 'work/05-bai19-gap-matrix.md'],
+    planSummary: 'Tạo ma trận khoảng trống Bài 19 Core và cài đặt giao diện điều hành /os',
+    toolsExecuted: ['tool_read_context', 'tool_propose_opportunity'],
+    approvalsObtained: ['Duyệt Kế hoạch khôi phục v2.4 bởi Võ Sỹ Dũng'],
+    outputSummary: 'Đã hoàn thành tích hợp 4 cột Value Pipeline & kho bằng chứng chứng thực',
+    status: 'verified_pass',
+    capturedAt: '2026-07-30T14:40:00Z'
   }
 ];
 
-export const initialObjectives: Objective[] = [
-  {
-    id: 'obj-01',
-    title: 'Hệ thống hóa FDE Personal CRM & Agent OS',
-    description: 'Xây dựng một hệ thống điều hành cá nhân tích hợp quản lý quan hệ, Agent R&D và OKR.',
-    cycle: 'Q3 2026',
-    ownerId: 'dungvs11102002@gmail.com',
-    status: 'active',
-    progress: 95,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString()
-  }
-];
-
-export const initialKeyResults: KeyResult[] = [
-  {
-    id: 'kr-01',
-    objectiveId: 'obj-01',
-    title: 'Hoàn thành 100% Discovery Gate & Ledger Requirements',
-    metricType: 'percentage',
-    baseline: 0,
-    target: 100,
-    current: 100,
-    unit: '%',
-    status: 'completed',
-    updatedAt: new Date().toISOString()
-  },
-  {
-    id: 'kr-02',
-    objectiveId: 'obj-01',
-    title: 'Tích hợp đầy đủ các Module CRM, Agent Lab và Kanban',
-    metricType: 'percentage',
-    baseline: 0,
-    target: 100,
-    current: 90,
-    unit: '%',
-    status: 'on_track',
-    updatedAt: new Date().toISOString()
-  }
-];
-
-export const initialProjects: Project[] = [
-  {
-    id: 'proj-01',
-    title: 'NNC FDE Personal CRM & Agent OS',
-    objectiveId: 'obj-01',
-    startAt: '2026-07-01T00:00:00Z',
-    targetAt: '2026-08-15T00:00:00Z',
-    status: 'active',
-    summary: 'Xây dựng CRM cá nhân tích hợp quản trị mối quan hệ và điều phối Agent AI.',
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString()
-  }
-];
-
-export const initialWorkItems: WorkItem[] = [
-  {
-    id: 'wi-01',
-    projectId: 'proj-01',
-    keyResultId: 'kr-01',
-    title: 'Khởi tạo AO-00, Discovery Audit và Lập Ledger Matrix',
-    description: 'Hoàn thành audit toàn bộ codebase và lập các file trong work/',
-    status: 'done',
-    priority: 'critical',
-    ownerType: 'agent',
-    ownerId: 'agent-ao00',
-    dueAt: new Date().toISOString(),
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString()
-  },
-  {
-    id: 'wi-02',
-    projectId: 'proj-01',
-    keyResultId: 'kr-02',
-    title: 'Triển khai giao diện Command Center & Person 360',
-    description: 'Xây dựng giao diện điều hành chính cho Võ Sỹ Dũng',
-    status: 'in_progress',
-    priority: 'high',
-    ownerType: 'human',
-    ownerId: 'dungvs11102002@gmail.com',
-    dueAt: new Date().toISOString(),
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString()
-  }
-];
-
-export const initialBlockers: Blocker[] = [];
-
-export const initialCheckIns: CheckIn[] = [
-  {
-    id: 'chk-01',
-    subjectType: 'objective',
-    subjectId: 'obj-01',
-    actorId: 'dungvs11102002@gmail.com',
-    progress: 95,
-    summary: 'Tiến độ hệ thống hóa FDE Personal CRM đã đạt 95%, sẵn sàng tích hợp release.',
-    risks: ['Kiểm tra kỹ lưỡng các quyền truy cập Firestore Security Rules'],
-    nextActions: ['Deploy giao diện /os và kiểm thử live smoke test'],
-    createdAt: new Date().toISOString()
-  }
-];
-
-export const initialDecisions: Decision[] = [
-  {
-    id: 'dec-01',
-    title: 'Kiến trúc đường dẫn /os và Additive Collection Strategy',
-    context: 'Cần bảo tồn toàn bộ tính năng và URL cũ như /dat-lich và /mua.',
-    decision: 'Tất cả module dành riêng cho Owner sẽ nằm dưới /os/*',
-    decisionMaker: 'Võ Sỹ Dũng & AO-00',
-    status: 'approved',
-    decidedAt: new Date().toISOString(),
-    createdAt: new Date().toISOString()
-  }
-];
-
-export const initialEvidenceItems: EvidenceItem[] = [
-  {
-    id: 'evi-01',
-    type: 'test_log',
-    title: 'Baseline Build & Test Pass Evidence',
-    description: 'npm run check passing 100% with Vitest and Node Test Harness',
-    storageRef: 'work/12-evidence-index.md',
-    capturedAt: new Date().toISOString()
-  }
-];
-
-// Helper to normalize strings for deduplication
+// Helper to normalize strings for contact deduplication
 export function normalizeStr(val: string | null | undefined): string {
   return (val || '').trim().toLowerCase();
 }
