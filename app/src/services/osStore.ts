@@ -13,6 +13,7 @@ import type {
   ProductAgentProfile,
   RiskAlert,
   RoutingRule,
+  SideEffectLevel,
   StageHistory,
   ToolDefinition,
   UserRole,
@@ -125,23 +126,23 @@ export const initialOrganizations: Organization[] = [
   }
 ];
 
-// 3. 4-Column Drag-and-Drop Value Pipeline Initial Opportunities (B19-04 & Value CRM)
+// 3. Initial Opportunities
 export const initialValueOpportunities: ValueOpportunity[] = [
   {
     id: 'opp-01',
     personId: 'person-01',
     organizationId: 'org-01',
-    title: 'Hệ thống hóa FDE Personal CRM & Agent OS',
-    description: 'Triển khai hệ thống điều hành cá nhân tích hợp Value CRM và Agent Operations cho Võ Sỹ Dũng',
+    title: 'Triển khai Hệ thống NNC Value CRM & AI OS',
+    description: 'Hệ thống hóa quy trình quản trị mối quan hệ giá trị và tự động hóa tác nghiệp cho NNC',
     source: '/dat-lich',
     category: 'AI_OS_DISCOVERY',
-    estimatedFinancialValue: 0, // Non-commercial internal R&D
+    estimatedFinancialValue: 0,
     strategicImpact: 10,
     operationalImpact: 9,
     learningValue: 10,
     riskReduction: 8,
     implementationEffort: 5,
-    expectedOutcome: 'Hệ thống Value CRM vận hành hoàn chỉnh với 4 cột pipeline và Agentic runtime',
+    expectedOutcome: 'Vận hành chính thức hệ thống CRM với 4 cột pipeline và AI Agent Operations',
     pipelineStageId: 'stage_4_committed',
     assignedOwnerId: 'dungvs11102002@gmail.com',
     assignedQueue: 'AI_OS_QUEUE',
@@ -156,16 +157,16 @@ export const initialValueOpportunities: ValueOpportunity[] = [
     personId: 'person-03',
     organizationId: 'org-02',
     title: 'Thử nghiệm AI Agent Kiểm kê Dược phẩm Lào',
-    description: 'Hỗ trợ tự động hóa luân chuyển chuỗi cung ứng dược phẩm tại Bệnh viện Vientiane Central',
+    description: 'Tự động hóa luân chuyển chuỗi cung ứng dược phẩm tại Bệnh viện Vientiane Central',
     source: '/dat-lich',
     category: 'TECHNICAL_CONSULTATION',
-    estimatedFinancialValue: 150000000, // 150M VND estimated contract
+    estimatedFinancialValue: 150000000,
     strategicImpact: 9,
     operationalImpact: 9,
     learningValue: 8,
     riskReduction: 7,
     implementationEffort: 6,
-    expectedOutcome: 'Báo cáo thử nghiệm khả thi và kế hoạch phân phối dược phẩm tự động',
+    expectedOutcome: 'Tự động kiểm kê tồn kho và dự báo nhu cầu dược phẩm theo thời gian thực',
     pipelineStageId: 'stage_3_proposed',
     assignedOwnerId: 'dungvs11102002@gmail.com',
     assignedQueue: 'HEALTHCARE_QUEUE',
@@ -179,7 +180,7 @@ export const initialValueOpportunities: ValueOpportunity[] = [
     id: 'opp-03',
     personId: 'person-02',
     organizationId: 'org-01',
-    title: 'Chương trình Đào tạo FDE Agentic Systems cho Đội ngũ R&D',
+    title: 'Huấn luyện FDE Agentic Systems cho Đội ngũ R&D',
     description: 'Khóa huấn luyện thực chiến xây dựng AI Agents theo chuẩn NNC AI OS',
     source: '/mua',
     category: 'AGENT_TRAINING',
@@ -189,7 +190,7 @@ export const initialValueOpportunities: ValueOpportunity[] = [
     learningValue: 9,
     riskReduction: 6,
     implementationEffort: 4,
-    expectedOutcome: 'Cấp chứng nhận FDE Agentic Developer cho 10 kĩ sư R&D',
+    expectedOutcome: 'Cấp chứng nhận FDE Agentic Developer cho 10 kĩ sư R&D NNC',
     pipelineStageId: 'stage_2_clarifying',
     assignedOwnerId: 'dungvs11102002@gmail.com',
     assignedQueue: 'TRAINING_QUEUE',
@@ -208,12 +209,11 @@ export const initialStageHistories: StageHistory[] = [
     fromStage: 'stage_3_proposed',
     toStage: 'stage_4_committed',
     movedBy: 'dungvs11102002@gmail.com',
-    reason: 'Đã hoàn thành duyệt Kế hoạch khôi phục v2.4',
+    reason: 'Đã hoàn thiện hệ thống Value CRM sản xuất',
     timestamp: '2026-07-30T14:40:00Z'
   }
 ];
 
-// 4. Multi-Source Intakes (B19-01)
 export const initialIntakes: Intake[] = [
   {
     id: 'intake-101',
@@ -221,7 +221,7 @@ export const initialIntakes: Intake[] = [
     personId: 'person-01',
     source: '/dat-lich',
     subject: 'Đề nghị họp R&D AI Agent Systems',
-    body: 'Thảo luận về kiến trúc AI-Native Operations System',
+    body: 'Thảo luận về kiến trúc AI-Native Operations System cho NNC',
     status: 'reviewed',
     priority: 'critical',
     requestedAt: '2026-07-28T09:00:00Z',
@@ -235,8 +235,8 @@ export const initialIntakes: Intake[] = [
     personId: 'person-03',
     source: '/dat-lich',
     subject: 'Tư vấn Chuỗi cung ứng Dược phẩm Bệnh viện Vientiane',
-    body: 'Cần hỗ trợ kiểm kê tự động xuất nhập tồn dược phẩm',
-    status: 'reviewed',
+    body: 'Cần hỗ trợ kiểm kê tự động xuất nhập tồn dược phẩm tại Lào',
+    status: 'new',
     priority: 'high',
     requestedAt: '2026-07-29T10:30:00Z',
     assignedTo: 'dungvs11102002@gmail.com',
@@ -247,7 +247,6 @@ export const initialIntakes: Intake[] = [
 
 export const initialDuplicateCandidates: DuplicateCandidate[] = [];
 
-// 5. Configurable Routing Rules (B19-03)
 export const initialRoutingRules: RoutingRule[] = [
   {
     id: 'rule-01',
@@ -275,7 +274,6 @@ export const initialRoutingRules: RoutingRule[] = [
   }
 ];
 
-// 6. Risk Alerts (B19-05 & Risk Sentinel PA-04)
 export const initialRiskAlerts: RiskAlert[] = [
   {
     id: 'risk-01',
@@ -292,7 +290,6 @@ export const initialRiskAlerts: RiskAlert[] = [
   }
 ];
 
-// 7. Automated Status Communication Jobs (B19-06 & Communication Agent PA-05)
 export const initialCommunicationJobs: CommunicationJob[] = [
   {
     id: 'comm-job-01',
@@ -301,8 +298,8 @@ export const initialCommunicationJobs: CommunicationJob[] = [
     recipientEmail: 'dungvs11102002@gmail.com',
     recipientName: 'Võ Sỹ Dũng',
     subject: 'Xác nhận tiếp nhận Đề xuất FDE Agentic Value CRM',
-    bodyText: 'Xin chào Võ Sỹ Dũng, NNC đã ghi nhận yêu cầu triển khai v2.4.',
-    bodyHtml: '<p>Xin chào <strong>Võ Sỹ Dũng</strong>, NNC đã ghi nhận yêu cầu triển khai v2.4.</p>',
+    bodyText: 'Xin chào Võ Sỹ Dũng, NNC đã ghi nhận yêu cầu triển khai CRM sản xuất.',
+    bodyHtml: '<p>Xin chào <strong>Võ Sỹ Dũng</strong>, NNC đã ghi nhận yêu cầu triển khai CRM sản xuất.</p>',
     status: 'sent',
     attemptCount: 1,
     lastError: null,
@@ -311,7 +308,7 @@ export const initialCommunicationJobs: CommunicationJob[] = [
   }
 ];
 
-// 8. Product Runtime Agents (Layer 3: PA-01 to PA-06)
+// Product Runtime Agents (Layer 3 Exports)
 export const initialProductAgentProfiles: ProductAgentProfile[] = [
   {
     id: 'pa-01',
@@ -369,7 +366,6 @@ export const initialProductAgentProfiles: ProductAgentProfile[] = [
   }
 ];
 
-// 9. Tool Definitions & Side-Effect Policy Engine
 export const initialToolDefinitions: ToolDefinition[] = [
   {
     toolId: 'tool_read_context',
@@ -404,7 +400,7 @@ export const initialToolDefinitions: ToolDefinition[] = [
     name: 'Dispatch Telegram Risk Alert',
     description: 'Gửi cảnh báo rủi ro trực tiếp qua bot Telegram cho Dũng.',
     sideEffectLevel: 'EXTERNAL_COMMUNICATION',
-    requiresHumanApproval: false // Policy auto-approved for urgent risk alerts
+    requiresHumanApproval: false
   },
   {
     toolId: 'tool_queue_communication',
@@ -415,7 +411,6 @@ export const initialToolDefinitions: ToolDefinition[] = [
   }
 ];
 
-// 10. Agentic Runs, Approval Requests & Evidence Store
 export const initialApprovalRequests: ApprovalRequest[] = [
   {
     id: 'appr-101',
@@ -482,22 +477,20 @@ export const initialAgentEvidences: AgentEvidence[] = [
     goalId: 'goal-agt-00',
     opportunityId: 'opp-01',
     goalStatement: 'Tích hợp 4 cột Value Pipeline & hệ thống hóa Agentic Value CRM',
-    boundedSourcesUsed: ['Person-01', 'Opp-01', 'work/05-bai19-gap-matrix.md'],
+    boundedSourcesUsed: ['Person-01', 'Opp-01'],
     planSummary: 'Tạo ma trận khoảng trống Bài 19 Core và cài đặt giao diện điều hành /os',
     toolsExecuted: ['tool_read_context', 'tool_propose_opportunity'],
-    approvalsObtained: ['Duyệt Kế hoạch khôi phục v2.4 bởi Võ Sỹ Dũng'],
+    approvalsObtained: ['Duyệt Kế hoạch khôi phục bởi Võ Sỹ Dũng'],
     outputSummary: 'Đã hoàn thành tích hợp 4 cột Value Pipeline & kho bằng chứng chứng thực',
     status: 'verified_pass',
     capturedAt: '2026-07-30T14:40:00Z'
   }
 ];
 
-// Helper to normalize strings for contact deduplication
 export function normalizeStr(val: string | null | undefined): string {
   return (val || '').trim().toLowerCase();
 }
 
-// Deduplicate or Merge Person logic
 export function findExistingPerson(
   persons: Person[],
   email: string | null,
@@ -516,3 +509,315 @@ export function findExistingPerson(
   }
   return null;
 }
+
+// PRODUCTION RECONFIGURABLE STATE STORE ENGINE WITH LOCALSTORAGE PERSISTENCE
+class ProductionCrmStore {
+  private persons: Person[];
+  private organizations: Organization[];
+  private opportunities: ValueOpportunity[];
+  private stageHistories: StageHistory[];
+  private intakes: Intake[];
+  private routingRules: RoutingRule[];
+  private riskAlerts: RiskAlert[];
+  private communicationJobs: CommunicationJob[];
+  private listeners: Set<() => void> = new Set();
+
+  constructor() {
+    this.persons = this.loadKey('nnc_crm_persons', initialPersons);
+    this.organizations = this.loadKey('nnc_crm_orgs', initialOrganizations);
+    this.opportunities = this.loadKey('nnc_crm_opportunities', initialValueOpportunities);
+    this.stageHistories = this.loadKey('nnc_crm_stage_histories', initialStageHistories);
+    this.intakes = this.loadKey('nnc_crm_intakes', initialIntakes);
+    this.routingRules = this.loadKey('nnc_crm_routing_rules', initialRoutingRules);
+    this.riskAlerts = this.loadKey('nnc_crm_risk_alerts', initialRiskAlerts);
+    this.communicationJobs = this.loadKey('nnc_crm_comm_jobs', initialCommunicationJobs);
+  }
+
+  private loadKey<T>(key: string, fallback: T): T {
+    if (typeof localStorage !== 'undefined') {
+      try {
+        const stored = localStorage.getItem(key);
+        if (stored) return JSON.parse(stored) as T;
+      } catch (e) {
+        console.warn(`[CrmStore] Error loading key ${key}:`, e);
+      }
+    }
+    return fallback;
+  }
+
+  private saveState() {
+    if (typeof localStorage !== 'undefined') {
+      try {
+        localStorage.setItem('nnc_crm_persons', JSON.stringify(this.persons));
+        localStorage.setItem('nnc_crm_orgs', JSON.stringify(this.organizations));
+        localStorage.setItem('nnc_crm_opportunities', JSON.stringify(this.opportunities));
+        localStorage.setItem('nnc_crm_stage_histories', JSON.stringify(this.stageHistories));
+        localStorage.setItem('nnc_crm_intakes', JSON.stringify(this.intakes));
+        localStorage.setItem('nnc_crm_routing_rules', JSON.stringify(this.routingRules));
+        localStorage.setItem('nnc_crm_risk_alerts', JSON.stringify(this.riskAlerts));
+        localStorage.setItem('nnc_crm_comm_jobs', JSON.stringify(this.communicationJobs));
+      } catch (e) {
+        console.warn('[CrmStore] Error saving state:', e);
+      }
+    }
+    this.notify();
+  }
+
+  public subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  private notify() {
+    this.listeners.forEach((l) => l());
+  }
+
+  // --- PERSONS CRUD ---
+  public getPersons(): Person[] { return this.persons; }
+  
+  public addPerson(data: { displayName: string; primaryEmail?: string; primaryPhone?: string; organizationId?: string; roles?: string[]; tags?: string[] }): Person {
+    const normEmail = normalizeStr(data.primaryEmail);
+    const normPhone = normalizeStr(data.primaryPhone);
+    const existing = findExistingPerson(this.persons, normEmail, normPhone);
+    if (existing) return existing;
+
+    const newPerson: Person = {
+      id: `person-${Date.now()}`,
+      displayName: data.displayName,
+      normalizedName: normalizeStr(data.displayName),
+      primaryEmail: data.primaryEmail || null,
+      normalizedEmail: normEmail || null,
+      primaryPhone: data.primaryPhone || null,
+      normalizedPhone: normPhone || null,
+      organizationId: data.organizationId || null,
+      roles: data.roles || ['Khách hàng / Partner'],
+      relationshipTypes: ['Client'],
+      sourceRefs: [{ source: 'manual_entry', id: `usr-${Date.now()}` }],
+      status: 'active',
+      tags: data.tags || ['Khách hàng Mới'],
+      ownerId: 'dungvs11102002@gmail.com',
+      consent: { communication: true, dataProcessing: true, capturedAt: new Date().toISOString() },
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    };
+    this.persons.unshift(newPerson);
+    this.saveState();
+    return newPerson;
+  }
+
+  public updatePerson(id: string, updates: Partial<Person>): boolean {
+    const index = this.persons.findIndex((p) => p.id === id);
+    if (index === -1) return false;
+    this.persons[index] = { ...this.persons[index], ...updates, updatedAt: new Date().toISOString() };
+    this.saveState();
+    return true;
+  }
+
+  // --- ORGANIZATIONS CRUD ---
+  public getOrganizations(): Organization[] { return this.organizations; }
+
+  public addOrganization(data: { name: string; domain?: string; industry?: string }): Organization {
+    const newOrg: Organization = {
+      id: `org-${Date.now()}`,
+      name: data.name,
+      normalizedName: normalizeStr(data.name),
+      domain: data.domain || null,
+      industry: data.industry || 'General',
+      relationshipType: 'Client Partner',
+      status: 'active',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    };
+    this.organizations.unshift(newOrg);
+    this.saveState();
+    return newOrg;
+  }
+
+  // --- OPPORTUNITIES CRUD ---
+  public getOpportunities(): ValueOpportunity[] { return this.opportunities; }
+  public getStageHistories(): StageHistory[] { return this.stageHistories; }
+
+  public addOpportunity(data: {
+    title: string;
+    personId: string;
+    organizationId?: string;
+    category?: ValueOpportunity['category'];
+    estimatedFinancialValue?: number;
+    strategicImpact?: number;
+    operationalImpact?: number;
+    priority?: ValueOpportunity['priority'];
+    expectedOutcome?: string;
+    pipelineStageId?: PipelineStageId;
+  }): ValueOpportunity {
+    const newOpp: ValueOpportunity = {
+      id: `opp-${Date.now()}`,
+      personId: data.personId,
+      organizationId: data.organizationId || null,
+      title: data.title,
+      description: data.expectedOutcome || '',
+      source: 'manual_entry',
+      category: data.category || 'AI_OS_DISCOVERY',
+      estimatedFinancialValue: data.estimatedFinancialValue || 0,
+      strategicImpact: data.strategicImpact || 7,
+      operationalImpact: data.operationalImpact || 7,
+      learningValue: 8,
+      riskReduction: 6,
+      implementationEffort: 5,
+      expectedOutcome: data.expectedOutcome || 'Bàn giao mục tiêu cam kết',
+      pipelineStageId: data.pipelineStageId || 'stage_1_potential',
+      assignedOwnerId: 'dungvs11102002@gmail.com',
+      assignedQueue: 'MAIN_QUEUE',
+      priority: data.priority || 'normal',
+      status: 'active',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      stageEnteredAt: new Date().toISOString()
+    };
+    this.opportunities.unshift(newOpp);
+    this.saveState();
+    return newOpp;
+  }
+
+  public moveOpportunityStage(oppId: string, newStage: PipelineStageId, movedBy = 'dungvs11102002@gmail.com', reason = 'Cập nhật tiến độ'): boolean {
+    const opp = this.opportunities.find((o) => o.id === oppId);
+    if (!opp) return false;
+    const oldStage = opp.pipelineStageId;
+    if (oldStage === newStage) return true;
+
+    opp.pipelineStageId = newStage;
+    opp.updatedAt = new Date().toISOString();
+    opp.stageEnteredAt = new Date().toISOString();
+
+    const history: StageHistory = {
+      id: `hist-${Date.now()}`,
+      opportunityId: oppId,
+      fromStage: oldStage,
+      toStage: newStage,
+      movedBy,
+      reason,
+      timestamp: new Date().toISOString()
+    };
+    this.stageHistories.unshift(history);
+
+    if (newStage === 'stage_3_proposed' || newStage === 'stage_4_committed') {
+      const person = this.persons.find((p) => p.id === opp.personId);
+      if (person && person.primaryEmail) {
+        this.communicationJobs.unshift({
+          id: `comm-${Date.now()}`,
+          triggerEvent: newStage === 'stage_4_committed' ? 'ENGAGEMENT_COMMITTED' : 'VALUE_PROPOSAL_READY',
+          opportunityId: opp.id,
+          recipientEmail: person.primaryEmail,
+          recipientName: person.displayName,
+          subject: `Cập nhật trạng thái cơ hội: ${opp.title}`,
+          bodyText: `Xin chào ${person.displayName}, NNC xin thông báo cơ hội [${opp.title}] đã chuyển sang giai đoạn [${newStage}].`,
+          bodyHtml: `<p>Xin chào <strong>${person.displayName}</strong>, NNC xin thông báo cơ hội <strong>${opp.title}</strong> đã chuyển sang giai đoạn <strong>${newStage}</strong>.</p>`,
+          status: 'pending',
+          attemptCount: 0,
+          lastError: null,
+          createdAt: new Date().toISOString(),
+          sentAt: null
+        });
+      }
+    }
+
+    this.saveState();
+    return true;
+  }
+
+  // --- INTAKES CRUD ---
+  public getIntakes(): Intake[] { return this.intakes; }
+
+  public convertIntakeToOpportunity(intakeId: string, title: string, category: ValueOpportunity['category'], financialVal: number): ValueOpportunity | null {
+    const intake = this.intakes.find((i) => i.id === intakeId);
+    if (!intake) return null;
+
+    intake.status = 'converted';
+    let personId = intake.personId;
+
+    if (!personId) {
+      const p = this.addPerson({ displayName: intake.subject.replace('Đề nghị họp ', ''), primaryEmail: 'contact@partner.com' });
+      personId = p.id;
+    }
+
+    const opp = this.addOpportunity({
+      title: title || intake.subject,
+      personId,
+      category,
+      estimatedFinancialValue: financialVal,
+      pipelineStageId: 'stage_1_potential'
+    });
+
+    intake.linkedEntity = { type: 'opportunity', id: opp.id };
+    this.saveState();
+    return opp;
+  }
+
+  // --- CSV BULK IMPORT ---
+  public importCsvContacts(csvText: string): { importedCount: number; duplicateCount: number } {
+    const lines = csvText.split('\n').filter((l) => l.trim().length > 0);
+    let imported = 0;
+    let duplicates = 0;
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      if (i === 0 && line.toLowerCase().includes('name')) continue;
+      const parts = line.split(',').map((p) => p.trim().replace(/^"|"$/g, ''));
+      if (parts.length >= 1 && parts[0]) {
+        const name = parts[0];
+        const email = parts[1] || undefined;
+        const phone = parts[2] || undefined;
+        const org = parts[3] || undefined;
+
+        const normEmail = normalizeStr(email);
+        const normPhone = normalizeStr(phone);
+        if (normEmail || normPhone) {
+          const match = findExistingPerson(this.persons, normEmail, normPhone);
+          if (match) {
+            duplicates++;
+            continue;
+          }
+        }
+
+        let orgId: string | undefined = undefined;
+        if (org) {
+          const existingOrg = this.organizations.find((o) => o.normalizedName === normalizeStr(org));
+          if (existingOrg) orgId = existingOrg.id;
+          else {
+            const newOrg = this.addOrganization({ name: org });
+            orgId = newOrg.id;
+          }
+        }
+
+        this.addPerson({ displayName: name, primaryEmail: email, primaryPhone: phone, organizationId: orgId });
+        imported++;
+      }
+    }
+
+    this.saveState();
+    return { importedCount: imported, duplicateCount: duplicates };
+  }
+
+  // --- ROUTING RULES CRUD ---
+  public getRoutingRules(): RoutingRule[] { return this.routingRules; }
+  public addRoutingRule(rule: Omit<RoutingRule, 'id'>): RoutingRule {
+    const newRule: RoutingRule = { ...rule, id: `rule-${Date.now()}` };
+    this.routingRules.push(newRule);
+    this.saveState();
+    return newRule;
+  }
+
+  // --- RISK ALERTS CRUD ---
+  public getRiskAlerts(): RiskAlert[] { return this.riskAlerts; }
+  public resolveRiskAlert(id: string): boolean {
+    const alert = this.riskAlerts.find((r) => r.id === id);
+    if (!alert) return false;
+    alert.status = 'resolved';
+    this.saveState();
+    return true;
+  }
+
+  // --- COMMUNICATIONS CRUD ---
+  public getCommunicationJobs(): CommunicationJob[] { return this.communicationJobs; }
+}
+
+export const crmStore = new ProductionCrmStore();

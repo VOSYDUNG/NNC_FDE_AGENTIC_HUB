@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { agenticRuntime } from '../services/agenticRuntime';
-import { findExistingPerson, initialPersons, initialValueOpportunities, normalizeStr } from '../services/osStore';
+import { crmStore, findExistingPerson, initialPersons, initialValueOpportunities, normalizeStr } from '../services/osStore';
 
-describe('Value CRM & Agentic Layer Test Suite', () => {
+describe('Production Value CRM & Agentic Layer Test Suite', () => {
   it('normalizes strings correctly for contact deduplication', () => {
     expect(normalizeStr('  DUNGVS11102002@GMAIL.COM  ')).toBe('dungvs11102002@gmail.com');
     expect(normalizeStr(null)).toBe('');
@@ -38,5 +38,26 @@ describe('Value CRM & Agentic Layer Test Suite', () => {
     const evidences = agenticRuntime.getEvidences();
     expect(evidences.length).toBeGreaterThan(0);
     expect(evidences[0].status).toBe('verified_pass');
+  });
+
+  it('executes crmStore CRUD operations for Persons and Value Opportunities', () => {
+    const newPerson = crmStore.addPerson({ displayName: 'Test Partner', primaryEmail: 'partner@test.com' });
+    expect(newPerson).toBeDefined();
+    expect(newPerson.displayName).toBe('Test Partner');
+
+    const newOpp = crmStore.addOpportunity({ title: 'Test Project', personId: newPerson.id, estimatedFinancialValue: 10000000 });
+    expect(newOpp).toBeDefined();
+    expect(newOpp.title).toBe('Test Project');
+
+    const moveResult = crmStore.moveOpportunityStage(newOpp.id, 'stage_4_committed', 'dungvs11102002@gmail.com', 'Test move');
+    expect(moveResult).toBe(true);
+    expect(newOpp.pipelineStageId).toBe('stage_4_committed');
+  });
+
+  it('parses and imports CSV contact data cleanly', () => {
+    const csvData = `Name,Email,Phone,Organization\nAlice Smith,alice@test.com,090888777,Company A\nBob Johnson,bob@test.com,090666555,Company B`;
+    const res = crmStore.importCsvContacts(csvData);
+    expect(res.importedCount).toBe(2);
+    expect(res.duplicateCount).toBe(0);
   });
 });
