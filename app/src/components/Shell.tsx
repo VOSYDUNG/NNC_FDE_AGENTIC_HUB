@@ -141,6 +141,13 @@ export function Shell() {
           >
             Đào tạo Agent
           </a>
+          <NavLink 
+            to="/os"
+            onMouseEnter={playHoverSound}
+            onClick={playClickSound}
+          >
+            FDE OS
+          </NavLink>
         </nav>
       </header>
 

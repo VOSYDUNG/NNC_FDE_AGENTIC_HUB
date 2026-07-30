@@ -15,6 +15,26 @@ service cloud.firestore {
       allow create, delete: if false;
     }
 
+    // Owner-Only FDE Personal CRM & Agent Operations OS Collections
+    match /persons/{id} { allow read, write: if isAdmin(); }
+    match /organizations/{id} { allow read, write: if isAdmin(); }
+    match /intakes/{id} { allow read, write: if isAdmin(); }
+    match /commitments/{id} { allow read, write: if isAdmin(); }
+    match /relationshipEvents/{id} { allow read, write: if isAdmin(); }
+    match /agents/{id} { allow read, write: if isAdmin(); }
+    match /agentVersions/{id} { allow read, write: if isAdmin(); }
+    match /agentRuns/{id} { allow read, write: if isAdmin(); }
+    match /agentEvaluations/{id} { allow read, write: if isAdmin(); }
+    match /objectives/{id} { allow read, write: if isAdmin(); }
+    match /keyResults/{id} { allow read, write: if isAdmin(); }
+    match /projects/{id} { allow read, write: if isAdmin(); }
+    match /workItems/{id} { allow read, write: if isAdmin(); }
+    match /blockers/{id} { allow read, write: if isAdmin(); }
+    match /checkIns/{id} { allow read, write: if isAdmin(); }
+    match /decisions/{id} { allow read, write: if isAdmin(); }
+    match /evidences/{id} { allow read, write: if isAdmin(); }
+    match /auditEvents/{id} { allow read, write: if isAdmin(); }
+
     match /{document=**} { allow read, write: if false; }
   }
 }
