@@ -1,27 +1,63 @@
-import { useEffect, useMemo, useState } from 'react';
-import { collection, getDocs, limit, orderBy, query, serverTimestamp, updateDoc, doc } from 'firebase/firestore';
-import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
+import { useEffect, useState } from 'react';
 import type { RuntimeConfig } from '../config/types';
-import { getFirebaseServices } from '../lib/firebase';
+import {
+  decideAdminBooking,
+  fetchAdminBookings,
+  getAdminSession,
+  loginAdmin,
+  logoutAdmin
+} from '../lib/adminApi';
 
-type BookingRecord = Record<string, unknown> & { id: string; status?: string; requesterName?: string; requesterEmail?: string; projectName?: string; objective?: string; priority?: string };
+type BookingRecord = Record<string, unknown> & {
+  id: string;
+  status?: string;
+  requesterName?: string;
+  requesterEmail?: string;
+  projectName?: string;
+  objective?: string;
+  priority?: string;
+};
 
 export function AdminPage({ config }: { config: RuntimeConfig }) {
-  const services = useMemo(() => getFirebaseServices(config), [config]);
-  const [user, setUser] = useState<User | null>(null);
+  const defaultEmail = config.access.adminEmails[0] || 'dungvs11102002@gmail.com';
+  const [adminEmail, setAdminEmail] = useState<string | null>(null);
+  const [emailInput, setEmailInput] = useState(defaultEmail);
+  const [passwordInput, setPasswordInput] = useState('');
+  const [authError, setAuthError] = useState('');
   const [bookings, setBookings] = useState<BookingRecord[]>([]);
   const [message, setMessage] = useState('');
-  const isAdmin = Boolean(user?.email && config.access.adminEmails.map((v) => v.toLowerCase()).includes(user.email.toLowerCase()));
 
-  useEffect(() => services ? onAuthStateChanged(services.auth, setUser) : undefined, [services]);
-  useEffect(() => { if (isAdmin) void load(); }, [isAdmin]);
+  useEffect(() => {
+    void getAdminSession(config)
+      .then((res) => { if (res.authenticated && res.email) setAdminEmail(res.email); })
+      .catch(() => undefined);
+  }, [config]);
+
+  useEffect(() => { if (adminEmail) void load(); }, [adminEmail]);
+
+  async function handleLogin(e: React.FormEvent) {
+    e.preventDefault();
+    setAuthError('');
+    try {
+      const res = await loginAdmin(config, emailInput, passwordInput);
+      setAdminEmail(res.email);
+      setPasswordInput('');
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : 'Đăng nhập thất bại.');
+    }
+  }
+
+  async function handleLogout() {
+    await logoutAdmin(config).catch(() => undefined);
+    setAdminEmail(null);
+    setBookings([]);
+  }
 
   async function load() {
-    if (!services) return;
-    setMessage('Đang kết nối hệ thống dữ liệu...');
+    setMessage('Đang đồng bộ dữ liệu từ Vostro...');
     try {
-      const snapshot = await getDocs(query(collection(services.db, 'bookings'), orderBy('createdAt', 'desc'), limit(50)));
-      setBookings(snapshot.docs.map((item) => ({ id: item.id, ...item.data() })));
+      const items = await fetchAdminBookings<BookingRecord>(config);
+      setBookings(items);
       setMessage('');
     } catch (error) {
       setMessage(error instanceof Error ? `Lỗi truy xuất: ${error.message}` : 'Không thể kết nối dữ liệu.');
@@ -29,16 +65,9 @@ export function AdminPage({ config }: { config: RuntimeConfig }) {
   }
 
   async function decide(id: string, status: 'approved' | 'rejected' | 'reschedule_required') {
-    if (!services || !isAdmin) return;
     const reason = status === 'approved' ? '' : window.prompt('Nhập lý do phản hồi / hướng xử lý:')?.trim();
     if (status !== 'approved' && !reason) return;
-    await updateDoc(doc(services.db, 'bookings', id), {
-      status,
-      decisionReason: reason || '',
-      decidedBy: user?.email,
-      decidedAt: serverTimestamp(),
-      updatedAt: serverTimestamp()
-    });
+    await decideAdminBooking(config, id, status, reason || '');
     await load();
   }
 
@@ -47,38 +76,31 @@ export function AdminPage({ config }: { config: RuntimeConfig }) {
       <div className="page-heading">
         <span className="section-kicker">MEETING MANAGEMENT</span>
         <h1>Trung tâm Phê duyệt Yêu cầu</h1>
-        <p>Hệ thống phê duyệt đề xuất lịch làm việc, thiết lập hình thức họp và phản hồi thông tin. Chỉ nhân viên được phân quyền quản trị mới có thể thực hiện thao tác.</p>
+        <p>Hệ thống phê duyệt đề xuất lịch làm việc chạy trực tiếp trên máy chủ Vostro (AIOS). Chỉ quản trị viên mới có quyền truy cập.</p>
       </div>
 
-      {!services && (
-        <div className="notice warning">
-          <strong>Thông báo hệ thống:</strong> Kết nối dịch vụ đồng bộ lịch tạm thời gián đoạn. Vui lòng quay lại sau ít phút.
-        </div>
+      {!adminEmail && (
+        <form onSubmit={handleLogin} className="admin-card" style={{ maxWidth: '420px', margin: '20px 0', display: 'grid', gap: '12px' }}>
+          <label style={{ display: 'grid', gap: '6px' }}>
+            <span>Email quản trị</span>
+            <input type="email" value={emailInput} onChange={(e) => setEmailInput(e.target.value)} required />
+          </label>
+          <label style={{ display: 'grid', gap: '6px' }}>
+            <span>Mật khẩu quản trị</span>
+            <input type="password" value={passwordInput} onChange={(e) => setPasswordInput(e.target.value)} placeholder="Nhập ADMIN_PASSWORD" required />
+          </label>
+          {authError && <div className="notice error">{authError}</div>}
+          <button type="submit" className="button primary">Đăng nhập quản trị viên</button>
+        </form>
       )}
 
-      {!user && (
-        <div style={{ margin: '20px 0' }}>
-          <button className="button primary" disabled={!services} onClick={() => services && signInWithPopup(services.auth, services.googleProvider)}>
-            Đăng nhập quản trị viên
-          </button>
-        </div>
-      )}
-
-      {user && !isAdmin && (
-        <div className="notice error">
-          Tài khoản <strong>{user.email}</strong> không thuộc danh sách quản trị được cấp quyền.
-        </div>
-      )}
-
-      {user && (
-        <div className="auth-strip">
-          <span>Quản trị viên: <strong>{user.email}</strong></span>
-          <button type="button" className="text-button" onClick={() => services && signOut(services.auth)}>Đăng xuất</button>
-        </div>
-      )}
-
-      {isAdmin && (
+      {adminEmail && (
         <>
+          <div className="auth-strip">
+            <span>Quản trị viên: <strong>{adminEmail}</strong></span>
+            <button type="button" className="text-button" onClick={handleLogout}>Đăng xuất</button>
+          </div>
+
           <div className="admin-toolbar">
             <button className="button secondary" onClick={load}>Đồng bộ dữ liệu</button>
             <span>Tổng cộng: <strong>{bookings.length}</strong> yêu cầu</span>
@@ -93,10 +115,10 @@ export function AdminPage({ config }: { config: RuntimeConfig }) {
                   <span className={`status status-${item.status ?? 'pending'}`}>
                     {item.status === 'approved' ? 'Đã duyệt' : item.status === 'rejected' ? 'Từ chối' : item.status === 'reschedule_required' ? 'Hẹn giờ khác' : 'Chờ duyệt'}
                   </span>
-                  <span style={{ 
-                    fontSize: '0.78rem', 
-                    fontWeight: 700, 
-                    color: item.priority === 'critical' ? '#ef4444' : item.priority === 'high' ? '#f59e0b' : 'var(--muted)' 
+                  <span style={{
+                    fontSize: '0.78rem',
+                    fontWeight: 700,
+                    color: item.priority === 'critical' ? '#ef4444' : item.priority === 'high' ? '#f59e0b' : 'var(--muted)'
                   }}>
                     {item.priority === 'critical' ? '🔴 Khẩn cấp' : item.priority === 'high' ? '🟡 Quan trọng' : '🟢 Bình thường'}
                   </span>

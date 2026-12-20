@@ -1,7 +1,5 @@
 import { useMemo, useState, useEffect, useRef } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 import type { RuntimeConfig } from '../config/types';
-import { getFirebaseServices } from '../lib/firebase';
 import { bookingSchema, type BookingInput } from '../lib/booking';
 import { playHoverSound, playClickSound } from '../lib/sound';
 
@@ -34,8 +32,6 @@ const initial: BookingInput = {
 };
 
 export function BookingPage({ config }: { config: RuntimeConfig }) {
-  const services = useMemo(() => getFirebaseServices(config), [config]);
-  const [user, setUser] = useState<User | null>(null);
   const [form, setForm] = useState<BookingInput>(initial);
   const [status, setStatus] = useState<string>('');
   const [statusType, setStatusType] = useState<'success' | 'error' | ''>('');
@@ -65,16 +61,6 @@ export function BookingPage({ config }: { config: RuntimeConfig }) {
     }
   }, [form.priority]);
 
-  useEffect(() => services ? onAuthStateChanged(services.auth, setUser) : undefined, [services]);
-  useEffect(() => {
-    if (user?.email) {
-      setForm((v) => ({ 
-        ...v, 
-        requesterName: user.displayName || v.requesterName, 
-        requesterEmail: user.email || v.requesterEmail 
-      }));
-    }
-  }, [user]);
 
   const update = <K extends keyof BookingInput>(key: K, value: BookingInput[K]) => setForm((v) => ({ ...v, [key]: value }));
 
@@ -89,16 +75,6 @@ export function BookingPage({ config }: { config: RuntimeConfig }) {
       setStatusType('error');
       return;
     }
-    if (!user) {
-      setStatus('Vui lòng đăng nhập Google trước khi gửi yêu cầu.');
-      setStatusType('error');
-      return;
-    }
-    if (user.email !== parsed.data.requesterEmail) {
-      setStatus('Email người đề xuất phải trùng khớp với tài khoản đăng nhập.');
-      setStatusType('error');
-      return;
-    }
     const apiBase = config.backend?.publicApiBaseUrl?.replace(/\/$/, '');
     if (!apiBase) {
       setStatus('Hệ thống xử lý lịch đang bảo trì, vui lòng liên hệ quản trị viên.');
@@ -107,10 +83,9 @@ export function BookingPage({ config }: { config: RuntimeConfig }) {
     }
     setBusy(true);
     try {
-      const token = await user.getIdToken();
       const res = await fetch(`${apiBase}/api/bai12/booking`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(parsed.data)
       });
       if (!res.ok) {
@@ -153,43 +128,6 @@ export function BookingPage({ config }: { config: RuntimeConfig }) {
         </p>
       </div>
 
-      {!services && (
-        <div className="notice warning">
-          <strong>Thông báo hệ thống:</strong> Kết nối dịch vụ đồng bộ lịch tạm thời gián đoạn. Vui lòng quay lại sau ít phút.
-        </div>
-      )}
-
-      <div className="auth-strip">
-        {user ? (
-          <>
-            <span>Chào mừng, <strong>{user.email}</strong></span>
-            <button 
-              type="button" 
-              className="text-button" 
-              onMouseEnter={playHoverSound}
-              onClick={() => {
-                playClickSound();
-                if (services) signOut(services.auth);
-              }}
-            >
-              Đăng xuất
-            </button>
-          </>
-        ) : (
-          <button 
-            type="button" 
-            className="button secondary" 
-            disabled={!services} 
-            onMouseEnter={playHoverSound}
-            onClick={() => {
-              playClickSound();
-              if (services) signInWithPopup(services.auth, services.googleProvider);
-            }}
-          >
-            Đăng nhập Google để xác thực
-          </button>
-        )}
-      </div>
 
       <form className="booking-form" onSubmit={submit}>
         <fieldset className="half-col">
@@ -278,7 +216,7 @@ export function BookingPage({ config }: { config: RuntimeConfig }) {
           <UrgencyBlock context="action" priority={form.priority}>
             <button 
               className="button primary" 
-              disabled={busy || !user || !services}
+              disabled={busy}
               onMouseEnter={playHoverSound}
             >
               {busy ? 'Đang gửi thông tin...' : 'Gửi đề xuất lịch làm việc'}

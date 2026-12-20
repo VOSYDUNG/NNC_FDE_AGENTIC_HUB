@@ -1,36 +1,71 @@
-import { useEffect, useMemo, useState } from 'react';
-import { collection, doc, getDocs, limit, orderBy, query, serverTimestamp, updateDoc } from 'firebase/firestore';
-import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
+import { useEffect, useState } from 'react';
 import type { RuntimeConfig } from '../config/types';
-import { getFirebaseServices } from '../lib/firebase';
+import {
+  fetchAdminLeads,
+  getAdminSession,
+  loginAdmin,
+  logoutAdmin,
+  updateAdminLeadStatus
+} from '../lib/adminApi';
 
-type Lead = { id: string; fullName?: string; email?: string; phone?: string; campaignSlug?: string; status?: string; emailStatus?: string };
+type Lead = {
+  id: string;
+  fullName?: string;
+  email?: string;
+  phone?: string;
+  campaignSlug?: string;
+  status?: string;
+  emailStatus?: string;
+};
 
 export function CrmPage({ config }: { config: RuntimeConfig }) {
-  const services = useMemo(() => getFirebaseServices(config), [config]);
-  const [user, setUser] = useState<User | null>(null);
+  const defaultEmail = config.access.adminEmails[0] || 'dungvs11102002@gmail.com';
+  const [adminEmail, setAdminEmail] = useState<string | null>(null);
+  const [emailInput, setEmailInput] = useState(defaultEmail);
+  const [passwordInput, setPasswordInput] = useState('');
+  const [authError, setAuthError] = useState('');
   const [leads, setLeads] = useState<Lead[]>([]);
   const [message, setMessage] = useState('');
-  const isAdmin = Boolean(user?.email && config.access.adminEmails.some((v) => v.toLowerCase() === user.email?.toLowerCase()));
 
-  useEffect(() => services ? onAuthStateChanged(services.auth, setUser) : undefined, [services]);
-  useEffect(() => { if (isAdmin) void load(); }, [isAdmin]);
+  useEffect(() => {
+    void getAdminSession(config)
+      .then((res) => { if (res.authenticated && res.email) setAdminEmail(res.email); })
+      .catch(() => undefined);
+  }, [config]);
+
+  useEffect(() => { if (adminEmail) void load(); }, [adminEmail]);
+
+  async function handleLogin(e: React.FormEvent) {
+    e.preventDefault();
+    setAuthError('');
+    try {
+      const res = await loginAdmin(config, emailInput, passwordInput);
+      setAdminEmail(res.email);
+      setPasswordInput('');
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : 'Đăng nhập thất bại.');
+    }
+  }
+
+  async function handleLogout() {
+    await logoutAdmin(config).catch(() => undefined);
+    setAdminEmail(null);
+    setLeads([]);
+  }
 
   async function load() {
-    if (!services) return;
-    setMessage('Đang kết nối cơ sở dữ liệu...');
+    setMessage('Đang đồng bộ danh sách khách hàng từ Vostro...');
     try {
-      const snap = await getDocs(query(collection(services.db, 'salesLeads'), orderBy('createdAt', 'desc'), limit(100)));
-      setLeads(snap.docs.map((item) => ({ id: item.id, ...item.data() })) as Lead[]);
+      const items = await fetchAdminLeads<Lead>(config);
+      setLeads(items);
       setMessage('');
-    } catch (error) { 
-      setMessage(error instanceof Error ? `Lỗi truy xuất: ${error.message}` : 'Không thể kết nối cơ sở dữ liệu.'); 
+    } catch (error) {
+      setMessage(error instanceof Error ? `Lỗi truy xuất: ${error.message}` : 'Không thể kết nối cơ sở dữ liệu.');
     }
   }
 
   async function setStatus(id: string, status: string) {
-    if (!services || !isAdmin) return;
-    await updateDoc(doc(services.db, 'salesLeads', id), { status, updatedAt: serverTimestamp(), updatedBy: user?.email || '' });
+    await updateAdminLeadStatus(config, id, status);
     await load();
   }
 
@@ -39,39 +74,38 @@ export function CrmPage({ config }: { config: RuntimeConfig }) {
       <div className="page-heading">
         <span className="section-kicker">CUSTOMER INTERACTION</span>
         <h1>Hệ thống Quản trị Khách hàng</h1>
-        <p>Danh sách thông tin khách hàng đăng ký từ chiến dịch NNC FDE Agentic Hub. Chỉ nhân viên vận hành được cấp quyền truy cập để cập nhật trạng thái liên hệ.</p>
+        <p>Danh sách khách hàng đăng ký từ chiến dịch NNC FDE Agentic Hub, lưu trữ trực tiếp trên máy chủ Vostro.</p>
       </div>
 
-      {!user && (
-        <div style={{ margin: '20px 0' }}>
-          <button className="button primary" disabled={!services} onClick={() => services && signInWithPopup(services.auth, services.googleProvider)}>
-            Đăng nhập quản trị viên
-          </button>
-        </div>
-      )}
-      
-      {user && !isAdmin && (
-        <div className="notice error">
-          Tài khoản <strong>{user.email}</strong> không thuộc danh sách quản trị được cấp quyền.
-        </div>
-      )}
-      
-      {user && (
-        <div className="auth-strip">
-          <span>Quản trị viên: <strong>{user.email}</strong></span>
-          <button type="button" className="text-button" onClick={() => services && signOut(services.auth)}>Đăng xuất</button>
-        </div>
+      {!adminEmail && (
+        <form onSubmit={handleLogin} className="admin-card" style={{ maxWidth: '420px', margin: '20px 0', display: 'grid', gap: '12px' }}>
+          <label style={{ display: 'grid', gap: '6px' }}>
+            <span>Email quản trị</span>
+            <input type="email" value={emailInput} onChange={(e) => setEmailInput(e.target.value)} required />
+          </label>
+          <label style={{ display: 'grid', gap: '6px' }}>
+            <span>Mật khẩu quản trị</span>
+            <input type="password" value={passwordInput} onChange={(e) => setPasswordInput(e.target.value)} placeholder="Nhập ADMIN_PASSWORD" required />
+          </label>
+          {authError && <div className="notice error">{authError}</div>}
+          <button type="submit" className="button primary">Đăng nhập quản trị viên</button>
+        </form>
       )}
 
-      {isAdmin && (
+      {adminEmail && (
         <>
+          <div className="auth-strip">
+            <span>Quản trị viên: <strong>{adminEmail}</strong></span>
+            <button type="button" className="text-button" onClick={handleLogout}>Đăng xuất</button>
+          </div>
+
           <div className="admin-toolbar">
             <button className="button secondary" onClick={load}>Đồng bộ dữ liệu</button>
             <span>Tổng cộng: <strong>{leads.length}</strong> khách hàng</span>
           </div>
-          
+
           {message && <p className="form-status">{message}</p>}
-          
+
           <div className="booking-cards">
             {leads.map((lead) => (
               <article className="admin-card" key={lead.id}>

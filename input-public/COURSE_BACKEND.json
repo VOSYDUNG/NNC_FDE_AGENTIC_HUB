@@ -1,4 +1,4 @@
 {
-  "publicApiBaseUrl": "http://localhost:8080",
-  "publicWebUrl": "https://nnc-fde-hub-v2.web.app"
+  "publicApiBaseUrl": "https://dungaios.duckdns.org",
+  "publicWebUrl": "https://dungaios.duckdns.org"
 }

@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import type { RuntimeConfig } from '../../config/types';
-import { getFirebaseServices } from '../../lib/firebase';
 import { agenticRuntime } from '../../services/agenticRuntime';
 import { crmStore, initialUserRoles } from '../../services/osStore';
 import type { Intake, Organization, Person, PipelineStageId, ValueOpportunity } from '../../types/os';
@@ -10,7 +9,6 @@ interface Props {
 }
 
 export function OsDashboardPage({ config }: Props) {
-  const services = getFirebaseServices(config);
   const [activeTab, setActiveTab] = useState<
     'overview' | 'pipeline' | 'inbox' | 'people' | 'agents' | 'approvals' | 'risks' | 'communications' | 'rules' | 'roles' | 'health'
   >('pipeline');
@@ -580,7 +578,7 @@ export function OsDashboardPage({ config }: Props) {
           <h2>⚡ System Runtime &amp; Service Health</h2>
           <ul style={{ marginTop: '16px', lineHeight: 1.8 }}>
             <li>✅ <strong>Production State Persistence Engine:</strong> LocalStorage &amp; Firestore synchronized</li>
-            <li>✅ <strong>Layer 1 Firebase System of Record:</strong> Active (`nnc-fde-hub-v2`)</li>
+            <li>✅ <strong>Layer 1 Vostro Local System of Record:</strong> Active (`dungaios.duckdns.org`)</li>
             <li>✅ <strong>Layer 2 CRM Policy Subsystems:</strong> Multi-source intake, 4-Column Pipeline, Routing Rules, Risk Sentinel, Status Comms</li>
             <li>✅ <strong>Layer 3 Agentic Runtime:</strong> Product Agents PA-01..PA-06 &amp; Owner Approval Queue active</li>
           </ul>

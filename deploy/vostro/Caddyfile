@@ -1,0 +1,30 @@
+dungaios.duckdns.org {
+    bind 192.168.1.5
+    encode zstd gzip
+
+    header {
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        Permissions-Policy "camera=(), microphone=(), geolocation=()"
+    }
+
+    # Backend API on 127.0.0.1:3100 (avoids llama-server on 8080)
+    handle /api/* {
+        reverse_proxy 127.0.0.1:3100
+    }
+
+    # Bai 13 native HTML landing (/mua and /mua/*)
+    handle /mua* {
+        root * /var/www/nnc-fde-hub
+        rewrite * /mua.html
+        file_server
+    }
+
+    # Frontend React SPA (/, /dat-lich, /crm, /admin, /mua-thanh-cong)
+    handle {
+        root * /var/www/nnc-fde-hub
+        try_files {path} {path}.html /index.html
+        file_server
+    }
+}

@@ -1,0 +1,49 @@
+name: Deploy NNC FDE Hub to Vostro (AIOS)
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-vostro-main
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    runs-on: [self-hosted, vostro]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check Node version
+        run: node -v && npm -v
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Typecheck, test, configure and build
+        run: npm run check
+
+      - name: Deploy frontend static files to Caddy root
+        run: |
+          mkdir -p /var/www/nnc-fde-hub
+          rsync -a --delete app/dist/ /var/www/nnc-fde-hub/
+
+      - name: Sync course-api backend and install production deps
+        run: |
+          mkdir -p /opt/nnc-fde-hub/course-api
+          rsync -a --delete --exclude node_modules --exclude test services/course-api/ /opt/nnc-fde-hub/course-api/
+          cd /opt/nnc-fde-hub/course-api
+          npm install --omit=dev --no-audit --no-fund
+
+      - name: Restart nnc-fde-api systemd service
+        run: |
+          sudo /usr/bin/systemctl restart nnc-fde-api
+          sleep 2
+          sudo /usr/bin/systemctl is-active --quiet nnc-fde-api
+
+      - name: Health check local API
+        run: |
+          curl -fsS http://127.0.0.1:3100/api/health
+          echo ""

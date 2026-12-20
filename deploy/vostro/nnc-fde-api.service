@@ -1,0 +1,21 @@
+[Unit]
+Description=NNC FDE Agentic Hub API (Vostro Self-Hosted, Node 22)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=agentic
+Group=agentic
+WorkingDirectory=/opt/nnc-fde-hub/course-api
+Environment=NODE_ENV=production
+Environment=HOST=127.0.0.1
+Environment=PORT=3100
+Environment=DATA_FILE=/var/lib/nnc-fde-hub/db.json
+EnvironmentFile=/etc/nnc-fde-hub/course.env
+ExecStart=/usr/bin/node /opt/nnc-fde-hub/course-api/src/server.js
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
