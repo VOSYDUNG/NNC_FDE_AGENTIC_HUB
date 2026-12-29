@@ -1,791 +1,528 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { RuntimeConfig } from '../config/types';
 import './m6Factory.css';
 
-interface M6StationMetric {
-  label: string;
-  value: string;
-}
+type AgentState = 'working' | 'reviewing' | 'picking' | 'idle';
 
-interface M6Station {
+interface BoardAgent {
   id: string;
-  code: string;
   name: string;
-  subtitle: string;
-  status: 'active' | 'healthy' | 'warn';
-  primaryMetric: number;
-  primaryLabel: string;
-  metrics: M6StationMetric[];
-}
-
-interface M6Event {
-  at: string;
-  station: string;
-  stationLabel: string;
-  workId: string;
   role: string;
-  status: string;
-  detail: string;
-  model: string;
-}
-
-interface M6PublishedItem {
-  id: string;
-  shortId: string;
-  publishedAt: string;
-  permalink: string | null;
-  firstCommentVerified: boolean;
-}
-
-interface M6Alert {
-  level: 'warn' | 'info';
+  engine: string;
   station: string;
-  title: string;
-  detail: string;
-}
-
-interface M6Process {
-  pid: number;
-  etime: string;
-  station: string;
-  label: string;
-}
-
-interface M6FunnelStep {
-  id: string;
-  label: string;
-  count: number;
-  pctOfStart: number;
+  mascot: string;
   color: string;
+  state: AgentState;
+  isWorking: boolean;
+  pid: number | null;
+  elapsed: string | null;
+  currentTicketId: string | null;
+  activityText: string;
 }
 
-interface M6HourlyBucket {
-  label: string;
-  pass: number;
-  hold: number;
-  publish: number;
-  total: number;
+interface BoardCard {
+  id: string;
+  hash: string;
+  title: string;
+  subtitle: string;
+  tag: { label: string; tone: string };
+  badge: string;
+  column: 'todo' | 'working' | 'review' | 'done';
+  agentId: string | null;
+  isLiveProcess?: boolean;
+  permalink?: string | null;
+  updatedAt?: string;
+}
+
+interface InFlightCard extends BoardCard {
+  fromCol: string;
+  toCol: string;
+  progressPct: number;
 }
 
 interface M6TelemetryPayload {
   ok: boolean;
   available: boolean;
   generatedAt: string;
-  vnDate?: string;
   message?: string;
   supervisor: {
     running: boolean;
     activeStation: string;
-    activeWorkId?: string;
-    activeRole?: string | null;
     lastTickAt: string | null;
-    lastDecisionStatus?: string;
-    lastActionStatus?: string;
-    elapsedSeconds?: number | null;
-    processes: M6Process[];
+    status: string;
+    processes: Array<{ pid: number; etime: string; station: string; label: string; actionText?: string }>;
   };
-  kpis: {
-    publishedToday: number;
-    readyToPublish: number;
-    p2Packets: number;
-    s01OnDisk: number;
-    p4Verified: number;
-    p5Reviewed: number;
-    p5RiskSafe: number;
-    p5Unpublished?: number;
+  liveBoard?: {
+    workingCount: number;
+    totalAgents: number;
+    agents: BoardAgent[];
+    columns: {
+      todo: BoardCard[];
+      working: BoardCard[];
+      review: BoardCard[];
+      done: BoardCard[];
+    };
+    counts: {
+      todo: number;
+      working: number;
+      review: number;
+      done: number;
+    };
+    inFlight: InFlightCard | null;
   };
-  quality?: {
-    s01YieldPct: number;
-    p4YieldPct: number;
-    p5SafePct: number;
-    textPassPct: number;
-  };
-  funnel?: M6FunnelStep[];
-  hourlyActivity?: M6HourlyBucket[];
-  surfaces: {
-    facebookFeed: number;
-    facebookStory: number;
-    instagramFeed: number;
-    instagramStory: number;
-  };
-  stations: M6Station[];
-  publishedTodayList: M6PublishedItem[];
-  recentEvents: M6Event[];
-  alerts: M6Alert[];
 }
 
-// 2-tier serpentine industrial DAG layout (viewBox 1100 x 370)
-const NODE_POS: Record<string, { x: number; y: number }> = {
-  radar: { x: 24, y: 30 },
-  text_qa: { x: 294, y: 30 },
-  p2_plan: { x: 564, y: 30 },
-  s01_media: { x: 834, y: 30 },
-  p4_pixel: { x: 834, y: 214 },
-  p5_review: { x: 484, y: 214 },
-  publish_hub: { x: 134, y: 214 }
-};
-
-const NODE_W = 228;
-const NODE_H = 114;
-
-const DAG_EDGES: Array<{ id: string; from: string; to: string; d: string; kind: 'main' | 'rework'; label?: string }> = [
-  { id: 'e01', from: 'radar', to: 'text_qa', d: 'M 252 87 C 272 87, 274 87, 294 87', kind: 'main' },
-  { id: 'e12', from: 'text_qa', to: 'p2_plan', d: 'M 522 87 C 542 87, 544 87, 564 87', kind: 'main' },
-  { id: 'e23', from: 'p2_plan', to: 's01_media', d: 'M 792 87 C 812 87, 814 87, 834 87', kind: 'main' },
-  { id: 'e34', from: 's01_media', to: 'p4_pixel', d: 'M 948 144 C 948 178, 948 180, 948 214', kind: 'main' },
-  { id: 'e45', from: 'p4_pixel', to: 'p5_review', d: 'M 834 271 C 770 271, 770 271, 712 271', kind: 'main' },
-  { id: 'e56', from: 'p5_review', to: 'publish_hub', d: 'M 484 271 C 420 271, 420 271, 362 271', kind: 'main' },
-  {
-    id: 'rework',
-    from: 'p5_review',
-    to: 'p2_plan',
-    d: 'M 598 214 C 598 168, 678 186, 678 144',
-    kind: 'rework',
-    label: 'REVISE LOOP'
-  }
-];
-
-function formatClock(iso?: string | null): string {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso.slice(11, 19) || iso;
-  return d.toLocaleTimeString('vi-VN', {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false
-  });
-}
-
-function RadialGauge({ value, label, color }: { value: number; label: string; color: string }) {
-  const r = 28;
-  const circ = 2 * Math.PI * r;
-  const clamped = Math.max(0, Math.min(100, value));
-  const offset = circ - (clamped / 100) * circ;
+function AgentMascot({
+  variant,
+  color,
+  size = 32,
+  working = false,
+  withLaptop = false
+}: {
+  variant: string;
+  color: string;
+  size?: number;
+  working?: boolean;
+  withLaptop?: boolean;
+}) {
   return (
-    <div className="m6-gauge-card">
-      <svg width="72" height="72" viewBox="0 0 72 72">
-        <circle cx="36" cy="36" r={r} fill="none" stroke="rgba(148,163,184,0.16)" strokeWidth="6" />
-        <circle
-          cx="36"
-          cy="36"
-          r={r}
-          fill="none"
-          stroke={color}
-          strokeWidth="6"
-          strokeLinecap="round"
-          strokeDasharray={circ}
-          strokeDashoffset={offset}
-          transform="rotate(-90 36 36)"
-          style={{ transition: 'stroke-dashoffset 0.7s ease' }}
-        />
-        <text
-          x="36"
-          y="40"
-          textAnchor="middle"
-          fill="#f8fafc"
-          fontSize="14"
-          fontWeight="800"
-          fontFamily="ui-monospace, monospace"
-        >
-          {clamped}%
-        </text>
+    <span
+      className={`m6b-mascot ${working ? 'is-working' : ''}`}
+      style={{ width: size, height: size, ['--mascot-color' as string]: color }}
+      aria-hidden="true"
+    >
+      <svg viewBox="0 0 44 44" width={size} height={size} className="m6b-mascot-svg">
+        {/* Soft under-shadow */}
+        <ellipse cx="22" cy="39" rx="11" ry="2.6" fill="rgba(0,0,0,0.45)" />
+
+        {/* Variant top accessory */}
+        {variant === 'lead' && (
+          <path d="M14 12 L17 6 L22 10 L27 6 L30 12 Z" fill="#facc15" stroke="#fde68a" strokeWidth="1" />
+        )}
+        {variant === 'writer' && (
+          <g>
+            <line x1="22" y1="6" x2="22" y2="12" stroke={color} strokeWidth="2.2" strokeLinecap="round" />
+            <circle cx="22" cy="5.5" r="2.4" fill="#e9d5ff" />
+          </g>
+        )}
+        {variant === 'artist' && (
+          <ellipse cx="22" cy="11.5" rx="10" ry="3.6" fill="#be185d" />
+        )}
+        {variant === 'reviewer' && (
+          <ellipse cx="22" cy="6.5" rx="7.5" ry="2" fill="none" stroke="#fde047" strokeWidth="1.6" />
+        )}
+
+        {/* Cute rounded blob body */}
+        <rect x="9" y="12" width="26" height="23" rx="11.5" fill={color} />
+        <rect x="11" y="13.5" width="22" height="9" rx="6" fill="rgba(255,255,255,0.18)" />
+
+        {/* Eyes */}
+        {variant === 'planner' ? (
+          /* Cool sunglasses */
+          <g>
+            <rect x="12.5" y="19" width="8.5" height="5.2" rx="2.2" fill="#0f172a" />
+            <rect x="23" y="19" width="8.5" height="5.2" rx="2.2" fill="#0f172a" />
+            <line x1="21" y1="21.2" x2="23" y2="21.2" stroke="#0f172a" strokeWidth="1.6" />
+            <line x1="14.5" y1="20.6" x2="17" y2="20.6" stroke="rgba(255,255,255,0.45)" strokeWidth="1.1" strokeLinecap="round" />
+          </g>
+        ) : variant === 'inspector' ? (
+          /* Cyan glowing visor */
+          <g>
+            <rect x="13" y="19" width="18" height="5.6" rx="2.8" fill="#082f49" />
+            <circle cx="18" cy="21.8" r="1.7" fill="#38bdf8" className="m6b-eye" />
+            <circle cx="26" cy="21.8" r="1.7" fill="#38bdf8" className="m6b-eye" />
+          </g>
+        ) : (
+          /* Expressive kawaii eyes */
+          <g>
+            <circle cx="17.5" cy="22" r="2.2" fill="#0b0d12" className="m6b-eye" />
+            <circle cx="26.5" cy="22" r="2.2" fill="#0b0d12" className="m6b-eye" />
+            <circle cx="18.2" cy="21.2" r="0.75" fill="#ffffff" />
+            <circle cx="27.2" cy="21.2" r="0.75" fill="#ffffff" />
+            {/* Rosy cheeks */}
+            <ellipse cx="14" cy="25.2" rx="1.8" ry="1" fill="rgba(255,255,255,0.3)" />
+            <ellipse cx="30" cy="25.2" rx="1.8" ry="1" fill="rgba(255,255,255,0.3)" />
+          </g>
+        )}
+
+        {/* Tiny smile */}
+        <path d="M19.5 26.8 Q22 28.8 24.5 26.8" fill="none" stroke="#0b0d12" strokeWidth="1.5" strokeLinecap="round" />
+
+        {/* Optional tiny glowing laptop when working on a card */}
+        {withLaptop && (
+          <g className="m6b-laptop">
+            <rect x="13" y="29" width="18" height="9" rx="2" fill="#1e293b" stroke="#64748b" strokeWidth="1" />
+            <rect x="15" y="31" width="14" height="5" rx="1" fill="#38bdf8" opacity="0.75" />
+            <line x1="11" y1="38.5" x2="33" y2="38.5" stroke="#94a3b8" strokeWidth="1.6" strokeLinecap="round" />
+          </g>
+        )}
       </svg>
-      <div className="m6-gauge-label">{label}</div>
-    </div>
+    </span>
   );
 }
 
-export function M6FactoryPage({ config }: { config: RuntimeConfig }) {
+export function M6FactoryPage(_props?: { config?: unknown }) {
   const [data, setData] = useState<M6TelemetryPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [autoRefresh, setAutoRefresh] = useState(true);
-  const [loading, setLoading] = useState(false);
-  const [selectedStationId, setSelectedStationId] = useState<string | null>(null);
-  const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [refreshing, setRefreshing] = useState(false);
+  const [search, setSearch] = useState('');
+  const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
+  const [inspectCard, setInspectCard] = useState<BoardCard | null>(null);
 
-  const apiBase = ((config as unknown as { courseApiUrl?: string; apiBaseUrl?: string }).courseApiUrl || '').replace(/\/$/, '');
-
-  const fetchTelemetry = useCallback(async () => {
-    setLoading(true);
+  const fetchTelemetry = useCallback(async (force = false) => {
     try {
-      const res = await fetch(`${apiBase}/api/m6/telemetry`, { cache: 'no-store' });
+      setRefreshing(true);
+      const res = await fetch(`/api/m6/telemetry${force ? '?force=1' : ''}`, { cache: 'no-store' });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = (await res.json()) as M6TelemetryPayload;
       setData(json);
       setError(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể kết nối API telemetry M6.');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Không kết nối được telemetry M6');
     } finally {
-      setLoading(false);
+      setRefreshing(false);
     }
-  }, [apiBase]);
+  }, []);
 
   useEffect(() => {
-    void fetchTelemetry();
+    void fetchTelemetry(false);
+    const id = window.setInterval(() => void fetchTelemetry(false), 5000);
+    return () => window.clearInterval(id);
   }, [fetchTelemetry]);
 
-  useEffect(() => {
-    if (!autoRefresh) return undefined;
-    const timer = window.setInterval(() => {
-      void fetchTelemetry();
-    }, 5000);
-    return () => window.clearInterval(timer);
-  }, [autoRefresh, fetchTelemetry]);
+  const board = data?.liveBoard;
+  const agents = board?.agents || [];
 
-  const stationById = useMemo(() => {
-    const map: Record<string, M6Station> = {};
-    for (const s of data?.stations || []) map[s.id] = s;
-    return map;
-  }, [data]);
+  const agentMap = useMemo(() => {
+    const m = new Map<string, BoardAgent>();
+    for (const a of agents) m.set(a.id, a);
+    return m;
+  }, [agents]);
 
-  const selectedStation = useMemo(() => {
-    if (!data?.stations?.length) return null;
-    if (selectedStationId && stationById[selectedStationId]) return stationById[selectedStationId];
-    return stationById[data.supervisor.activeStation] || data.stations[0];
-  }, [data, selectedStationId, stationById]);
+  const filterCards = useCallback(
+    (cards: BoardCard[]) => {
+      const q = search.trim().toLowerCase();
+      return cards.filter((c) => {
+        if (selectedAgentId && c.agentId !== selectedAgentId) return false;
+        if (!q) return true;
+        return (
+          c.id.toLowerCase().includes(q) ||
+          c.title.toLowerCase().includes(q) ||
+          c.subtitle.toLowerCase().includes(q) ||
+          c.tag.label.toLowerCase().includes(q)
+        );
+      });
+    },
+    [search, selectedAgentId]
+  );
 
-  const filteredEvents = useMemo(() => {
-    let list = data?.recentEvents || [];
-    if (selectedStationId) {
-      const byStation = list.filter((e) => e.station === selectedStationId);
-      if (byStation.length > 0) list = byStation;
-    }
-    if (statusFilter !== 'ALL') {
-      list = list.filter((e) => e.status === statusFilter);
-    }
-    return list;
-  }, [data, selectedStationId, statusFilter]);
+  const cols = useMemo(() => {
+    const raw = board?.columns || { todo: [], working: [], review: [], done: [] };
+    return {
+      todo: filterCards(raw.todo),
+      working: filterCards(raw.working),
+      review: filterCards(raw.review),
+      done: filterCards(raw.done)
+    };
+  }, [board, filterCards]);
 
-  const maxHourly = useMemo(() => {
-    const arr = data?.hourlyActivity || [];
-    return Math.max(1, ...arr.map((b) => b.total));
-  }, [data]);
+  const workingCount = board?.workingCount ?? 0;
+  const totalAgents = board?.totalAgents ?? 7;
+  const inFlight = board?.inFlight || null;
+  const inFlightAgent = inFlight?.agentId ? agentMap.get(inFlight.agentId) : agents[0];
 
-  const maxSurface = useMemo(() => {
-    if (!data) return 50;
-    return Math.max(
-      1,
-      data.surfaces.facebookFeed,
-      data.surfaces.facebookStory,
-      data.surfaces.instagramFeed,
-      data.surfaces.instagramStory
-    );
-  }, [data]);
+  const columnDefs: Array<{
+    key: 'todo' | 'working' | 'review' | 'done';
+    title: string;
+    total: number;
+    icon: string;
+    accent: string;
+  }> = [
+    { key: 'todo', title: 'Chờ xử lý', total: board?.counts.todo ?? cols.todo.length, icon: '○', accent: '#94a3b8' },
+    { key: 'working', title: 'Đang làm', total: board?.counts.working ?? cols.working.length, icon: '◔', accent: '#f59e0b' },
+    { key: 'review', title: 'Đang duyệt', total: board?.counts.review ?? cols.review.length, icon: '◐', accent: '#a855f7' },
+    { key: 'done', title: 'Đã xong', total: board?.counts.done ?? cols.done.length, icon: '●', accent: '#22c55e' }
+  ];
 
   return (
-    <section className="m6-factory-shell">
-      <div className="m6-factory-backdrop">
-        {/* Header */}
-        <div className="m6-header">
-          <div>
-            <div className="m6-eyebrow">
-              <span>NNC FDE AGENTIC OBSERVATORY</span>
-              <span>·</span>
-              <span>M6 WORKFLOW TOPOLOGY</span>
-              <span>·</span>
-              <span>HELIUM</span>
-            </div>
-            <h1 className="m6-title">Nhà Máy Vận Hành Nội Dung M6</h1>
-            <p className="m6-subtitle">
-              Sơ đồ luồng Agentic trực quan theo thời gian thực · Tick gần nhất:{' '}
-              <strong>{formatClock(data?.supervisor.lastTickAt)}</strong>
-              {data?.supervisor.lastActionStatus ? (
-                <>
-                  {' · '}Trạng thái: <strong>{data.supervisor.lastActionStatus}</strong>
-                </>
-              ) : null}
-            </p>
+    <div className="m6b-shell">
+      {/* LEFT SIDEBAR: LIVE AGENTS ROSTER */}
+      <aside className="m6b-sidebar">
+        <div className="m6b-sidebar-top">
+          <div className="m6b-brand-row">
+            <span className={`m6b-live-dot ${data?.supervisor.running ? 'is-on' : ''}`} />
+            <span className="m6b-brand-title">Nhà máy FDE M6</span>
+            <span className="m6b-live-pill">LIVE</span>
           </div>
 
-          <div className="m6-controls">
-            <div className={`m6-live-pill ${data?.supervisor.running ? '' : 'idle'}`}>
-              <span className="m6-live-dot" />
-              {data?.supervisor.running ? 'LIVE · ĐANG CHẠY' : 'CHỜ LƯỢT TICK'}
-            </div>
-            <button
-              type="button"
-              className={`m6-btn ${autoRefresh ? 'active' : ''}`}
-              onClick={() => setAutoRefresh((v) => !v)}
-            >
-              {autoRefresh ? 'Tự cập nhật: 5s' : 'Đang tạm dừng'}
+          <button
+            type="button"
+            className={`m6b-nav-item ${selectedAgentId === null ? 'is-active' : ''}`}
+            onClick={() => setSelectedAgentId(null)}
+          >
+            <span className="m6b-nav-ico">⊞</span>
+            <span>Sàn vận hành trực tiếp</span>
+          </button>
+        </div>
+
+        <div className="m6b-roster-head">
+          <span>AGENTS ({totalAgents})</span>
+          {selectedAgentId && (
+            <button type="button" className="m6b-clear-btn" onClick={() => setSelectedAgentId(null)}>
+              Hiện tất cả
             </button>
-            <button
-              type="button"
-              className="m6-btn"
-              onClick={() => void fetchTelemetry()}
-              disabled={loading}
-            >
-              {loading ? 'Đang đọc…' : 'Làm mới ngay'}
-            </button>
-          </div>
-        </div>
-
-        {/* Live Worker Scanner Strip */}
-        <div className="m6-scanner-bar">
-          <div>
-            <span style={{ color: '#38bdf8', fontWeight: 700, marginRight: 8 }}>RUNTIME PULSE:</span>
-            <span style={{ color: '#e2e8f0' }}>
-              Trạm tâm điểm:{' '}
-              <strong>{stationById[data?.supervisor.activeStation || '']?.name || 'Đang quét…'}</strong>
-              {data?.supervisor.activeWorkId ? ` · Work ${data.supervisor.activeWorkId}` : ''}
-            </span>
-          </div>
-          <div className="m6-proc-list">
-            {(data?.supervisor.processes || []).length === 0 ? (
-              <span style={{ color: '#64748b', fontSize: 12 }}>Đang nghỉ giữa 2 chu kỳ supervisor</span>
-            ) : (
-              data?.supervisor.processes.map((p) => (
-                <span key={p.pid} className="m6-proc-chip">
-                  ● {p.label} · {p.etime}
-                </span>
-              ))
-            )}
-          </div>
-        </div>
-
-        {error && (
-          <div className="m6-alert-card" style={{ marginTop: 14 }}>
-            <div className="m6-alert-title">Lỗi kết nối telemetry</div>
-            <div className="m6-alert-detail">{error}</div>
-          </div>
-        )}
-
-        {/* KPI Strip */}
-        <div className="m6-kpi-grid">
-          <div className="m6-kpi-card">
-            <div className="m6-kpi-label">Đã đăng 24h qua</div>
-            <div className="m6-kpi-value emerald">{data?.kpis.publishedToday ?? '—'}</div>
-            <div className="m6-kpi-sub">PUBLISHED_VERIFIED · Facebook Feed</div>
-          </div>
-          <div className="m6-kpi-card">
-            <div className="m6-kpi-label">Kho chờ đăng (READY)</div>
-            <div className="m6-kpi-value amber">{data?.kpis.readyToPublish ?? '—'}</div>
-            <div className="m6-kpi-sub">CP234 Standing Quota</div>
-          </div>
-          <div className="m6-kpi-card">
-            <div className="m6-kpi-label">Ảnh gốc S01 trên đĩa</div>
-            <div className="m6-kpi-value cyan">{data?.kpis.s01OnDisk ?? '—'}</div>
-            <div className="m6-kpi-sub">Từ {data?.kpis.p2Packets ?? 0} gói đầu vào P2</div>
-          </div>
-          <div className="m6-kpi-card">
-            <div className="m6-kpi-label">Kiểm định Pixel P4</div>
-            <div className="m6-kpi-value violet">{data?.kpis.p4Verified ?? '—'}</div>
-            <div className="m6-kpi-sub">Prompt V5 tự nhiên (không in hoa)</div>
-          </div>
-          <div className="m6-kpi-card">
-            <div className="m6-kpi-label">Thẩm định P5 An toàn</div>
-            <div className="m6-kpi-value emerald">{data?.kpis.p5RiskSafe ?? '—'}</div>
-            <div className="m6-kpi-sub">Tổng {data?.kpis.p5Reviewed ?? 0} bản P5 độc lập</div>
-          </div>
-        </div>
-
-        {/* ===== INTERACTIVE AGENTIC DAG TOPOLOGY ===== */}
-        <div className="m6-dag-section">
-          <div className="m6-section-head">
-            <h2>Sơ Đồ Luồng Nhà Máy FDE (LangGraph / Asset Lineage Topology)</h2>
-            <div className="m6-dag-legend">
-              <span className="m6-legend-item">
-                <span className="m6-legend-dot" style={{ background: '#34d399' }} />
-                Đang chạy (Active)
-              </span>
-              <span className="m6-legend-item">
-                <span className="m6-legend-dot" style={{ background: '#38bdf8' }} />
-                Ổn định (Healthy)
-              </span>
-              <span className="m6-legend-item">
-                <span className="m6-legend-dot" style={{ background: '#f59e0b' }} />
-                Cổng Hold / Chú ý
-              </span>
-              <span className="m6-legend-item">
-                <span className="m6-legend-dot" style={{ background: '#a78bfa' }} />
-                Vòng phản hồi Revise
-              </span>
-            </div>
-          </div>
-
-          <div className="m6-dag-scroll">
-            <svg className="m6-dag-svg" viewBox="0 0 1090 360" role="img" aria-label="Sơ đồ dây chuyền Agentic M6">
-              <defs>
-                <linearGradient id="m6FlowGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0%" stopColor="#38bdf8" />
-                  <stop offset="100%" stopColor="#34d399" />
-                </linearGradient>
-                <filter id="m6Glow" x="-40%" y="-40%" width="180%" height="180%">
-                  <feGaussianBlur stdDeviation="3.5" result="blur" />
-                  <feMerge>
-                    <feMergeNode in="blur" />
-                    <feMergeNode in="SourceGraphic" />
-                  </feMerge>
-                </filter>
-              </defs>
-
-              {/* Edges + Travelling Energy Packets */}
-              {DAG_EDGES.map((edge, idx) => {
-                const isActiveEdge =
-                  data?.supervisor.activeStation === edge.to ||
-                  data?.supervisor.activeStation === edge.from;
-                return (
-                  <g key={edge.id}>
-                    <path d={edge.d} className="m6-edge-base" />
-                    <path
-                      id={`path-${edge.id}`}
-                      d={edge.d}
-                      className={
-                        edge.kind === 'rework'
-                          ? 'm6-edge-rework'
-                          : isActiveEdge
-                            ? 'm6-edge-active'
-                            : 'm6-edge-flow'
-                      }
-                    />
-                    {edge.kind === 'main' && (
-                      <circle
-                        r={isActiveEdge ? 5 : 3.5}
-                        fill={isActiveEdge ? '#6ee7b7' : '#38bdf8'}
-                        filter="url(#m6Glow)"
-                      >
-                        <animateMotion
-                          dur={isActiveEdge ? '1.3s' : '2.4s'}
-                          repeatCount="indefinite"
-                          begin={`${(idx * 0.35).toFixed(2)}s`}
-                        >
-                          <mpath href={`#path-${edge.id}`} />
-                        </animateMotion>
-                      </circle>
-                    )}
-                    {edge.label && (
-                      <text
-                        x="638"
-                        y="182"
-                        textAnchor="middle"
-                        fill="#c4b5fd"
-                        fontSize="10"
-                        fontWeight="700"
-                        letterSpacing="0.08em"
-                      >
-                        ↺ {edge.label}
-                      </text>
-                    )}
-                  </g>
-                );
-              })}
-
-              {/* 7 Station Nodes */}
-              {(data?.stations || []).map((st) => {
-                const pos = NODE_POS[st.id];
-                if (!pos) return null;
-                const isSelected = selectedStation?.id === st.id;
-                const isActive = st.status === 'active';
-                return (
-                  <g
-                    key={st.id}
-                    className={`m6-node-group status-${st.status} ${isSelected ? 'selected' : ''}`}
-                    transform={`translate(${pos.x}, ${pos.y})`}
-                    onClick={() => setSelectedStationId((prev) => (prev === st.id ? null : st.id))}
-                  >
-                    {isActive && (
-                      <rect
-                        x="-4"
-                        y="-4"
-                        width={NODE_W + 8}
-                        height={NODE_H + 8}
-                        rx="17"
-                        className="m6-sonar-ring"
-                      />
-                    )}
-                    <rect width={NODE_W} height={NODE_H} className="m6-node-rect" />
-
-                    {/* Code pill */}
-                    <rect
-                      x="12"
-                      y="12"
-                      width="34"
-                      height="20"
-                      rx="6"
-                      fill={isActive ? 'rgba(16,185,129,0.28)' : 'rgba(56,189,248,0.18)'}
-                    />
-                    <text
-                      x="29"
-                      y="26"
-                      textAnchor="middle"
-                      fill={isActive ? '#6ee7b7' : '#7dd3fc'}
-                      fontSize="11"
-                      fontWeight="800"
-                      fontFamily="ui-monospace, monospace"
-                    >
-                      {st.code}
-                    </text>
-
-                    {/* Status indicator */}
-                    <circle
-                      cx={NODE_W - 18}
-                      cy="22"
-                      r="5"
-                      fill={isActive ? '#34d399' : st.status === 'warn' ? '#f59e0b' : '#22c55e'}
-                    />
-
-                    {/* Station Name & Subtitle */}
-                    <text x="12" y="52" fill="#f8fafc" fontSize="13.5" fontWeight="800">
-                      {st.name}
-                    </text>
-                    <text x="12" y="68" fill="#64748b" fontSize="10.5" fontWeight="600">
-                      {st.subtitle}
-                    </text>
-
-                    {/* Metric bottom row */}
-                    <text
-                      x="12"
-                      y="98"
-                      fill={isActive ? '#6ee7b7' : '#f8fafc'}
-                      fontSize="22"
-                      fontWeight="800"
-                      fontFamily="ui-monospace, monospace"
-                    >
-                      {st.primaryMetric}
-                    </text>
-                    <text x="72" y="96" fill="#94a3b8" fontSize="10.5">
-                      {st.primaryLabel}
-                    </text>
-                  </g>
-                );
-              })}
-            </svg>
-          </div>
-
-          {/* Selected Station Inspector */}
-          {selectedStation && (
-            <div className="m6-inspector">
-              <div>
-                <div style={{ fontSize: 11.5, color: '#38bdf8', fontWeight: 800, letterSpacing: '0.06em' }}>
-                  TRẠM {selectedStation.code} · {selectedStation.subtitle}
-                </div>
-                <div style={{ fontSize: 16, fontWeight: 800, color: '#f8fafc', marginTop: 2 }}>
-                  {selectedStation.name}
-                </div>
-              </div>
-              <div className="m6-inspector-metrics">
-                {selectedStation.metrics.map((m) => (
-                  <div key={m.label} className="m6-inspector-chip">
-                    <span>{m.label}</span>
-                    <strong>{m.value}</strong>
-                  </div>
-                ))}
-                {selectedStationId && (
-                  <button
-                    type="button"
-                    className="m6-btn"
-                    onClick={() => setSelectedStationId(null)}
-                  >
-                    Bỏ lọc trạm
-                  </button>
-                )}
-              </div>
-            </div>
           )}
         </div>
 
-        {/* ===== VISUAL ANALYTICS TRIO ===== */}
-        <div className="m6-analytics-grid">
-          {/* A. Asset Conversion Funnel */}
-          <div className="m6-panel">
-            <h3>
-              <span>Phễu Chuyển Đổi Tài Sản</span>
-              <span style={{ fontSize: 11, color: '#64748b' }}>Asset Lineage</span>
-            </h3>
-            <div className="m6-funnel-list">
-              {(data?.funnel || []).map((step) => (
-                <div key={step.id} className="m6-funnel-row">
-                  <div className="m6-funnel-meta">
-                    <span>{step.label}</span>
-                    <strong>
-                      {step.count} <span style={{ color: '#64748b', fontWeight: 500 }}>({step.pctOfStart}%)</span>
-                    </strong>
-                  </div>
-                  <div className="m6-funnel-track">
-                    <div
-                      className="m6-funnel-fill"
-                      style={{
-                        width: `${Math.max(4, step.pctOfStart)}%`,
-                        background: `linear-gradient(90deg, ${step.color}, #38bdf8)`
-                      }}
-                    />
-                  </div>
+        <div className="m6b-roster-list">
+          {agents.map((ag) => {
+            const isSelected = selectedAgentId === ag.id;
+            const isBusy = ag.state === 'working' || ag.state === 'reviewing' || ag.state === 'picking';
+            return (
+              <button
+                key={ag.id}
+                type="button"
+                className={`m6b-agent-row ${isSelected ? 'is-selected' : ''} ${isBusy ? 'is-busy' : ''}`}
+                onClick={() => setSelectedAgentId(isSelected ? null : ag.id)}
+              >
+                <div className="m6b-agent-avatar-wrap">
+                  <AgentMascot variant={ag.mascot} color={ag.color} size={34} working={isBusy} />
+                  <span className={`m6b-agent-status-dot is-${ag.state}`} />
                 </div>
-              ))}
-            </div>
-          </div>
-
-          {/* B. 24h Activity Stacked Bar Chart */}
-          <div className="m6-panel">
-            <h3>
-              <span>Nhịp Hoạt Động 24 Giờ</span>
-              <span style={{ fontSize: 11, color: '#64748b' }}>Mỗi cột = 2 giờ</span>
-            </h3>
-            <div className="m6-chart-wrap">
-              <div className="m6-chart-bars">
-                {(data?.hourlyActivity || []).map((b, i) => {
-                  const totalH = Math.max(4, Math.round((b.total / maxHourly) * 124));
-                  const passH = b.total ? Math.round((b.pass / b.total) * totalH) : 0;
-                  const holdH = b.total ? Math.round((b.hold / b.total) * totalH) : 0;
-                  const pubH = b.total ? Math.max(b.publish > 0 ? 4 : 0, totalH - passH - holdH) : 0;
-                  return (
-                    <div
-                      key={`${b.label}-${i}`}
-                      className="m6-bar-col"
-                      title={`${b.label}: ${b.pass} PASS/DONE · ${b.hold} HOLD/REVISE · ${b.publish} ĐĂNG`}
-                    >
-                      <div className="m6-bar-stack" style={{ height: `${b.total > 0 ? totalH : 3}px` }}>
-                        {passH > 0 && <div className="m6-seg-pass" style={{ height: `${passH}px` }} />}
-                        {holdH > 0 && <div className="m6-seg-hold" style={{ height: `${holdH}px` }} />}
-                        {pubH > 0 && <div className="m6-seg-pub" style={{ height: `${pubH}px` }} />}
-                      </div>
-                      <span className="m6-bar-label">{i % 2 === 0 ? b.label.slice(0, 2) : ''}</span>
-                    </div>
-                  );
-                })}
-              </div>
-              <div className="m6-dag-legend" style={{ marginTop: 10 }}>
-                <span className="m6-legend-item">
-                  <span className="m6-legend-dot" style={{ background: '#10b981' }} /> Đạt / Hoàn tất
-                </span>
-                <span className="m6-legend-item">
-                  <span className="m6-legend-dot" style={{ background: '#f59e0b' }} /> Hold / Revise
-                </span>
-                <span className="m6-legend-item">
-                  <span className="m6-legend-dot" style={{ background: '#38bdf8' }} /> Đã đăng FB
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* C. QA Gate Health Radial Gauges */}
-          <div className="m6-panel">
-            <h3>
-              <span>Sức Khỏe Cổng QA</span>
-              <span style={{ fontSize: 11, color: '#64748b' }}>Yield &amp; Pass</span>
-            </h3>
-            <div className="m6-gauges-grid">
-              <RadialGauge value={data?.quality?.s01YieldPct ?? 0} label="S01 / P2 Yield" color="#38bdf8" />
-              <RadialGauge value={data?.quality?.p4YieldPct ?? 0} label="P4 Pixel / S01" color="#818cf8" />
-              <RadialGauge value={data?.quality?.p5SafePct ?? 0} label="P5 Risk-Safe" color="#34d399" />
-              <RadialGauge value={data?.quality?.textPassPct ?? 0} label="Text QA Gần Đây" color="#fbbf24" />
-            </div>
-          </div>
+                <div className="m6b-agent-meta">
+                  <div className="m6b-agent-name-line">
+                    <span className="m6b-agent-name">{ag.name}</span>
+                    <span className="m6b-agent-engine">{ag.engine}</span>
+                  </div>
+                  <div className="m6b-agent-task">{ag.activityText}</div>
+                </div>
+              </button>
+            );
+          })}
         </div>
 
-        {/* ===== LOWER: LIVE TRACE & PUBLISHED / ALERTS ===== */}
-        <div className="m6-lower-grid">
-          <div className="m6-panel">
-            <h3>
-              <span>
-                Dòng Thực Thi Agentic (Live Trace)
-                {selectedStationId && selectedStation ? ` · ${selectedStation.code}` : ''}
+        <div className="m6b-sidebar-foot">
+          <div className="m6b-foot-row">
+            <span>Tiến trình sống</span>
+            <strong>{data?.supervisor.processes.length ?? 0}</strong>
+          </div>
+          <div className="m6b-foot-row">
+            <span>Trạng thái sàn</span>
+            <strong>{data?.supervisor.running ? 'Đang chạy' : 'Chờ nhịp'}</strong>
+          </div>
+        </div>
+      </aside>
+
+      {/* MAIN LIVE KANBAN FLOOR */}
+      <div className="m6b-main">
+        <header className="m6b-topbar">
+          <div className="m6b-topbar-left">
+            <h1 className="m6b-board-title">Board</h1>
+            <div className="m6b-search-wrap">
+              <span className="m6b-search-ico">⌕</span>
+              <input
+                type="text"
+                className="m6b-search-input"
+                placeholder="Tìm mã bài, tiêu đề, công đoạn..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="m6b-topbar-right">
+            {/* Activity equalizer bars like "4 of 8 working" */}
+            <div className="m6b-meter" title="Số agent đang xử lý việc hiện tại">
+              <div className="m6b-meter-bars">
+                {Array.from({ length: totalAgents }).map((_, i) => (
+                  <span
+                    key={i}
+                    className={`m6b-meter-bar ${i < workingCount ? 'is-active' : ''}`}
+                    style={{ animationDelay: `${i * 120}ms` }}
+                  />
+                ))}
+              </div>
+              <span className="m6b-meter-label">
+                {workingCount} / {totalAgents} đang chạy
               </span>
-              <div className="m6-filter-pills">
-                {['ALL', 'PASS', 'DONE', 'HOLD', 'REVISE'].map((f) => (
-                  <button
-                    key={f}
-                    type="button"
-                    className={`m6-pill ${statusFilter === f ? 'active' : ''}`}
-                    onClick={() => setStatusFilter(f)}
-                  >
-                    {f === 'ALL' ? 'Tất cả' : f}
-                  </button>
-                ))}
-              </div>
-            </h3>
-            <div className="m6-event-list">
-              {filteredEvents.length === 0 ? (
-                <div style={{ color: '#64748b', fontSize: 13 }}>Không có sự kiện khớp bộ lọc hiện tại.</div>
-              ) : (
-                filteredEvents.map((ev, idx) => (
-                  <div key={`${ev.workId}-${ev.role}-${idx}`} className={`m6-event-row ${ev.status}`}>
-                    <span className="m6-event-time">{formatClock(ev.at)}</span>
-                    <span className="m6-event-station">{ev.stationLabel}</span>
-                    <span className={`m6-badge ${ev.status}`}>{ev.status}</span>
-                    <div className="m6-event-detail" title={ev.detail}>
-                      <span className="m6-event-work">{ev.workId}</span>
-                      <span>{ev.detail}</span>
-                    </div>
-                  </div>
-                ))
-              )}
             </div>
+
+            <button
+              type="button"
+              className={`m6b-refresh-btn ${refreshing ? 'is-spinning' : ''}`}
+              onClick={() => void fetchTelemetry(true)}
+              title="Làm mới trạng thái ngay"
+            >
+              ↻
+            </button>
           </div>
+        </header>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-            <div className="m6-panel">
-              <h3>Phân Bổ 4 Mặt Trận (CP324)</h3>
-              <div className="m6-surface-bars">
-                {[
-                  { label: 'Facebook Feed', val: data?.surfaces.facebookFeed ?? 0 },
-                  { label: 'Facebook Story', val: data?.surfaces.facebookStory ?? 0 },
-                  { label: 'Instagram Feed', val: data?.surfaces.instagramFeed ?? 0 },
-                  { label: 'Instagram Story', val: data?.surfaces.instagramStory ?? 0 }
-                ].map((s) => (
-                  <div key={s.label} className="m6-surface-item">
-                    <div className="m6-surface-head">
-                      <span>{s.label}</span>
-                      <strong>{s.val}</strong>
-                    </div>
-                    <div className="m6-bar-track">
-                      <div
-                        className="m6-bar-fill"
-                        style={{ width: `${Math.round((s.val / maxSurface) * 100)}%` }}
-                      />
-                    </div>
-                  </div>
-                ))}
+        {error && <div className="m6b-error-banner">Mất kết nối tạm thời: {error}</div>}
+
+        {/* FLOATING IN-FLIGHT CARD SHOWCASE (LIVE ACTION RIBBON) */}
+        {inFlight && !selectedAgentId && !search && (
+          <div className="m6b-inflight-stage" aria-label="Tác vụ đang di chuyển trên dây chuyền">
+            <div className="m6b-inflight-card" onClick={() => setInspectCard(inFlight)}>
+              <div className="m6b-inflight-mascot">
+                <AgentMascot
+                  variant={inFlightAgent?.mascot || 'artist'}
+                  color={inFlightAgent?.color || '#f472b6'}
+                  size={44}
+                  working
+                  withLaptop
+                />
               </div>
-
-              <h3>Bài Đã Xuất Bản 24h Qua ({data?.publishedTodayList.length ?? 0})</h3>
-              {(data?.publishedTodayList || []).length === 0 ? (
-                <div style={{ color: '#64748b', fontSize: 13 }}>Chưa có bài đăng trong 24h qua.</div>
-              ) : (
-                data?.publishedTodayList.map((item) => (
-                  <div key={item.id} className="m6-pub-item">
-                    <div>
-                      <strong style={{ color: '#6ee7b7' }}>{item.shortId}</strong>
-                      <span style={{ color: '#94a3b8', marginLeft: 8 }}>
-                        {formatClock(item.publishedAt)}
-                      </span>
-                    </div>
-                    {item.permalink ? (
-                      <a
-                        href={item.permalink}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="m6-pub-link"
-                      >
-                        Mở bài FB ↗
-                      </a>
-                    ) : (
-                      <span style={{ color: '#6ee7b7', fontWeight: 600 }}>Đã xác thực ✓</span>
-                    )}
-                  </div>
-                ))
-              )}
-            </div>
-
-            <div className="m6-panel">
-              <h3>Radar Nghẽn &amp; Cảnh Báo</h3>
-              {(data?.alerts || []).length === 0 ? (
-                <div style={{ color: '#6ee7b7', fontSize: 13 }}>
-                  Không phát hiện điểm nghẽn bất thường.
+              <div className="m6b-inflight-body">
+                <div className="m6b-inflight-top">
+                  <span className="m6b-card-id">{inFlight.id}</span>
+                  <span className="m6b-inflight-badge">
+                    {inFlightAgent?.name || 'Agent'} đang xử lý trực tiếp
+                  </span>
                 </div>
-              ) : (
-                data?.alerts.map((al, i) => (
-                  <div key={i} className={`m6-alert-card ${al.level}`}>
-                    <div className="m6-alert-title">{al.title}</div>
-                    <div className="m6-alert-detail">{al.detail}</div>
-                  </div>
-                ))
-              )}
+                <div className="m6b-inflight-title">{inFlight.title}</div>
+                <div className="m6b-inflight-sub">{inFlight.subtitle}</div>
+                <div className="m6b-inflight-bar">
+                  <div className="m6b-inflight-fill" style={{ width: `${inFlight.progressPct}%` }} />
+                </div>
+              </div>
             </div>
           </div>
+        )}
+
+        {/* 4-COLUMN LIVE KANBAN FLOOR */}
+        <div className="m6b-columns">
+          {columnDefs.map((col) => {
+            const list = cols[col.key];
+            return (
+              <section key={col.key} className={`m6b-col m6b-col-${col.key}`}>
+                <div className="m6b-col-head">
+                  <span className="m6b-col-icon" style={{ color: col.accent }}>
+                    {col.icon}
+                  </span>
+                  <h2 className="m6b-col-title">{col.title}</h2>
+                  <span className="m6b-col-count">{col.total}</span>
+                </div>
+
+                <div className="m6b-col-cards">
+                  {list.length === 0 ? (
+                    <div className="m6b-empty-col">Chưa có bài nào trong cột này</div>
+                  ) : (
+                    list.map((card) => {
+                      const ag = card.agentId ? agentMap.get(card.agentId) : null;
+                      const showMascot = Boolean(ag && (col.key === 'working' || col.key === 'review'));
+                      return (
+                        <article
+                          key={`${col.key}-${card.id}-${card.hash}`}
+                          className={`m6b-card ${card.isLiveProcess ? 'is-live-proc' : ''} ${showMascot ? 'has-mascot' : ''}`}
+                          onClick={() => setInspectCard(card)}
+                        >
+                          <div className="m6b-card-top">
+                            <span className="m6b-card-id">
+                              <span
+                                className="m6b-card-status-ico"
+                                style={{ color: col.accent }}
+                              >
+                                {col.icon}
+                              </span>
+                              {card.id}
+                            </span>
+                            <span className={`m6b-card-badge tone-${col.key}`}>{card.badge}</span>
+                          </div>
+
+                          <div className="m6b-card-title">{card.title}</div>
+
+                          {(col.key === 'working' || col.key === 'review') && (
+                            <div className="m6b-card-live-sub">
+                              <span className="m6b-typing-dots">
+                                <i />
+                                <i />
+                                <i />
+                              </span>
+                              <span>{card.subtitle}</span>
+                            </div>
+                          )}
+
+                          <div className="m6b-card-foot">
+                            <span className={`m6b-tag tone-${card.tag.tone}`}>
+                              <span className="m6b-tag-dot" />
+                              {card.tag.label}
+                            </span>
+                            {col.key === 'done' && card.permalink && (
+                              <a
+                                href={card.permalink}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="m6b-link-chip"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                Xem bài ↗
+                              </a>
+                            )}
+                          </div>
+
+                          {showMascot && ag && (
+                            <div className="m6b-card-mascot" title={`${ag.name} (${ag.role})`}>
+                              <AgentMascot
+                                variant={ag.mascot}
+                                color={ag.color}
+                                size={36}
+                                working={col.key === 'working' || ag.isWorking}
+                                withLaptop={col.key === 'working'}
+                              />
+                            </div>
+                          )}
+                        </article>
+                      );
+                    })
+                  )}
+                </div>
+              </section>
+            );
+          })}
         </div>
       </div>
-    </section>
+
+      {/* LIVE TICKET INSPECTOR MODAL */}
+      {inspectCard && (
+        <div className="m6b-modal-backdrop" onClick={() => setInspectCard(null)}>
+          <div className="m6b-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="m6b-modal-head">
+              <span className="m6b-card-id">{inspectCard.id}</span>
+              <button type="button" className="m6b-modal-close" onClick={() => setInspectCard(null)}>
+                ✕
+              </button>
+            </div>
+            <h3 className="m6b-modal-title">{inspectCard.title}</h3>
+            <p className="m6b-modal-sub">{inspectCard.subtitle}</p>
+            <div className="m6b-modal-meta">
+              <div>
+                <span>Công đoạn</span>
+                <strong>{inspectCard.badge}</strong>
+              </div>
+              <div>
+                <span>Phân loại</span>
+                <strong>{inspectCard.tag.label}</strong>
+              </div>
+              <div>
+                <span>Agent phụ trách</span>
+                <strong>
+                  {inspectCard.agentId ? agentMap.get(inspectCard.agentId)?.name || inspectCard.agentId : 'Đang chờ nhận'}
+                </strong>
+              </div>
+            </div>
+            {inspectCard.permalink && (
+              <a
+                href={inspectCard.permalink}
+                target="_blank"
+                rel="noreferrer"
+                className="m6b-modal-link"
+              >
+                Mở bài đăng thực tế ↗
+              </a>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
