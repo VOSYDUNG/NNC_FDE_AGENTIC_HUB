@@ -30,6 +30,11 @@ function shortId(id) {
   return cleaned.length > 10 ? cleaned.slice(0, 8) : cleaned;
 }
 
+function pct(num, den) {
+  if (!den || den <= 0) return 0;
+  return Math.min(100, Math.round((num / den) * 100));
+}
+
 function detectLiveProcesses() {
   try {
     const out = execFileSync('ps', ['-eo', 'pid,etime,args'], {
@@ -73,7 +78,7 @@ function detectLiveProcesses() {
   }
 }
 
-function listRecentFiles(dirPath, predicate, limit = 15) {
+function listRecentFiles(dirPath, predicate, limit = 60) {
   try {
     if (!fs.existsSync(dirPath)) return [];
     const entries = fs.readdirSync(dirPath, { withFileTypes: true });
@@ -92,7 +97,7 @@ function listRecentFiles(dirPath, predicate, limit = 15) {
   }
 }
 
-function listRecentP2Captures(p2Dir, limit = 12) {
+function listRecentP2Captures(p2Dir, limit = 24) {
   try {
     if (!fs.existsSync(p2Dir)) return [];
     const dirs = fs.readdirSync(p2Dir, { withFileTypes: true }).filter((d) => d.isDirectory());
@@ -136,6 +141,35 @@ function mapActiveStation(liveProcs, lastDecision) {
   return 'radar';
 }
 
+function buildHourlyBuckets(nowMs, events) {
+  // 12 buckets x 2 hours = 24h rolling window
+  const bucketMs = 2 * 60 * 60 * 1000;
+  const alignedEnd = Math.ceil(nowMs / bucketMs) * bucketMs;
+  const buckets = [];
+  for (let i = 11; i >= 0; i -= 1) {
+    const start = alignedEnd - (i + 1) * bucketMs;
+    const end = alignedEnd - i * bucketMs;
+    const label = new Intl.DateTimeFormat('vi-VN', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false
+    }).format(new Date(start));
+    buckets.push({ start, end, label, pass: 0, hold: 0, publish: 0, total: 0 });
+  }
+  for (const ev of events) {
+    const t = ev.mtimeMs || Date.parse(ev.at) || 0;
+    if (!t) continue;
+    const b = buckets.find((x) => t >= x.start && t < x.end);
+    if (!b) continue;
+    if (ev.station === 'publish_hub') b.publish += 1;
+    else if (ev.status === 'PASS' || ev.status === 'DONE') b.pass += 1;
+    else b.hold += 1;
+    b.total += 1;
+  }
+  return buckets.map(({ label, pass, hold, publish, total }) => ({ label, pass, hold, publish, total }));
+}
+
 export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT_M6_ROOT) {
   const nowMs = Date.now();
   const rootExists = fs.existsSync(rootDir);
@@ -147,6 +181,9 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
       message: 'Thư mục runtime M6 chưa khả dụng trên máy chủ này.',
       supervisor: { running: false, activeStation: 'radar', lastTickAt: null, status: 'OFFLINE', processes: [] },
       kpis: { publishedToday: 0, readyToPublish: 0, p2Packets: 0, s01OnDisk: 0, p4Verified: 0, p5Reviewed: 0, p5RiskSafe: 0, p5Unpublished: 0 },
+      quality: { s01YieldPct: 0, p4YieldPct: 0, p5SafePct: 0, textPassPct: 0 },
+      funnel: [],
+      hourlyActivity: [],
       surfaces: { facebookFeed: 0, facebookStory: 0, instagramFeed: 0, instagramStory: 0 },
       stations: [],
       publishedTodayList: [],
@@ -160,22 +197,28 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
   const lastDecisionMtime = statMtimeMs(lastDecisionPath);
   const liveProcs = detectLiveProcesses();
 
-  const funnel = lastDecision.cp328_source_funnel || {};
-  const stageCounts = funnel.stage_counts || {};
-  const missingP4 = funnel.missing_P4_source_states || {};
-  const surfacesRaw = lastDecision.cp324_local_four_surface_index?.counts || lastDecision.cp324_local_four_surface_index || {};
+  const cp328Fallback = readJsonSafe(path.join(rootDir, 'content_funnel_cp328', 'latest.json')) || {};
+  const funnelRaw = (lastDecision.cp328_source_funnel && lastDecision.cp328_source_funnel.stage_counts)
+    ? lastDecision.cp328_source_funnel
+    : cp328Fallback;
+  const stageCounts = funnelRaw.stage_counts || {};
+  const missingP4 = funnelRaw.missing_P4_source_states || {};
+  const surfacesRaw = lastDecision.cp324_local_four_surface_index?.counts
+    || lastDecision.cp324_local_four_surface_index
+    || cp328Fallback.four_surface_counts
+    || {};
   const action = lastDecision.action || {};
   const activeStation = mapActiveStation(liveProcs, lastDecision);
 
   const vnToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(nowMs));
+  const cutoff24hMs = nowMs - 24 * 60 * 60 * 1000;
 
   const publishDir = path.join(rootDir, 'publish_inbox');
   const publishFiles = listRecentFiles(publishDir, (n) => n.endsWith('.json'), 60);
   const publishedTodayList = [];
   const publishedLast24hList = [];
   let readyToPublish = 0;
-  const recentEvents = [];
-  const cutoff24hMs = nowMs - 24 * 60 * 60 * 1000;
+  const allEvents = [];
 
   for (const f of publishFiles) {
     const doc = readJsonSafe(f.full);
@@ -199,7 +242,7 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
       };
       if (isToday) publishedTodayList.push(item);
       if (isLast24h) publishedLast24hList.push(item);
-      recentEvents.push({
+      allEvents.push({
         at: pubAt,
         mtimeMs: pubMs,
         station: 'publish_hub',
@@ -217,20 +260,25 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
   const publishedDisplayList = publishedTodayList.length > 0 ? publishedTodayList : publishedLast24hList;
 
   const textCapDir = path.join(rootDir, 'creative_text_queue_cp257', 'captures');
-  const recentTextFiles = listRecentFiles(textCapDir, (n) => n.endsWith('.capture.json'), 16);
+  const recentTextFiles = listRecentFiles(textCapDir, (n) => n.endsWith('.capture.json'), 48);
   let textPassRecent = 0;
   let textHoldRecent = 0;
+  let textReviseRecent = 0;
   for (const f of recentTextFiles) {
     const doc = readJsonSafe(f.full);
     if (!doc) continue;
     const isReviewer = f.name.includes('.REVIEWER.');
     const disp = doc.editorial_disposition || (isReviewer ? 'UNKNOWN' : 'AUTHOR_CAPTURED');
     const cls = classifyStatus(disp, isReviewer ? 'REVIEWER' : 'AUTHOR');
-    if (isReviewer && cls === 'PASS') textPassRecent += 1;
-    if (isReviewer && cls === 'HOLD') textHoldRecent += 1;
-    recentEvents.push({
-      at: doc.completed_at || new Date(f.mtimeMs).toISOString(),
-      mtimeMs: f.mtimeMs,
+    if (isReviewer) {
+      if (cls === 'PASS') textPassRecent += 1;
+      else if (cls === 'REVISE') textReviseRecent += 1;
+      else if (cls === 'HOLD') textHoldRecent += 1;
+    }
+    const atIso = doc.completed_at || new Date(f.mtimeMs).toISOString();
+    allEvents.push({
+      at: atIso,
+      mtimeMs: Date.parse(atIso) || f.mtimeMs,
       station: 'text_qa',
       stationLabel: 'S1 · Text QA',
       workId: shortId(doc.work_id || f.name),
@@ -242,7 +290,7 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
   }
 
   const p2Dir = path.join(rootDir, 'web_p2_cp260');
-  const recentP2 = listRecentP2Captures(p2Dir, 10);
+  const recentP2 = listRecentP2Captures(p2Dir, 24);
   let p2PassRecent = 0;
   let p2HoldRecent = 0;
   for (const item of recentP2) {
@@ -253,9 +301,10 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
     const cls = classifyStatus(disp, item.role);
     if (isRev && cls === 'PASS') p2PassRecent += 1;
     if (isRev && cls === 'HOLD') p2HoldRecent += 1;
-    recentEvents.push({
-      at: doc.completed_at || new Date(item.mtimeMs).toISOString(),
-      mtimeMs: item.mtimeMs,
+    const atIso = doc.completed_at || new Date(item.mtimeMs).toISOString();
+    allEvents.push({
+      at: atIso,
+      mtimeMs: Date.parse(atIso) || item.mtimeMs,
       station: 'p2_plan',
       stationLabel: 'S2 · Kịch bản P2',
       workId: shortId(item.workId),
@@ -266,17 +315,45 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
     });
   }
 
-  recentEvents.sort((a, b) => b.mtimeMs - a.mtimeMs);
-  const topEvents = recentEvents.slice(0, 18).map(({ mtimeMs: _m, ...rest }) => rest);
+  const hourlyActivity = buildHourlyBuckets(nowMs, allEvents);
+  allEvents.sort((a, b) => b.mtimeMs - a.mtimeMs);
+  const topEvents = allEvents.slice(0, 24).map(({ mtimeMs: _m, ...rest }) => rest);
+
+  const p2Packets = Number(stageCounts.p2_packet_present || 0);
+  const s01OnDisk = Number(stageCounts.source_S01_on_disk || 0);
+  const p3OnDisk = Number(stageCounts.p3_final_on_disk || 0);
+  const p4Verified = Number(stageCounts.native_P4_pixel_evidence || 0);
+  const p5Reviewed = Number(stageCounts.P5_independent_reviewer_capture_present || 0);
+  const p5RiskSafe = Number(stageCounts.P5_risk_safe || 0);
+  const missingP4Total = Object.values(missingP4).reduce((acc, v) => acc + (Number(v) || 0), 0);
+
+  const funnel = [
+    { id: 'p2', label: 'Gói đầu vào P2', count: p2Packets, pctOfStart: 100, color: '#38bdf8' },
+    { id: 's01', label: 'Ảnh gốc S01', count: s01OnDisk, pctOfStart: pct(s01OnDisk, p2Packets), color: '#22d3ee' },
+    { id: 'p4', label: 'Pixel P4 Đạt', count: p4Verified, pctOfStart: pct(p4Verified, p2Packets), color: '#818cf8' },
+    { id: 'p5', label: 'Thẩm định P5', count: p5Reviewed, pctOfStart: pct(p5Reviewed, p2Packets), color: '#a78bfa' },
+    { id: 'safe', label: 'P5 Risk-Safe', count: p5RiskSafe, pctOfStart: pct(p5RiskSafe, p2Packets), color: '#34d399' },
+    { id: 'pub', label: 'Xuất bản 24h', count: publishedLast24hList.length, pctOfStart: Math.max(4, pct(publishedLast24hList.length, Math.max(1, p5RiskSafe))), color: '#10b981' }
+  ];
+
+  const textReviewerTotal = textPassRecent + textHoldRecent + textReviseRecent;
+  const quality = {
+    s01YieldPct: pct(s01OnDisk, p2Packets),
+    p4YieldPct: pct(p4Verified, s01OnDisk),
+    p5SafePct: pct(p5RiskSafe, p5Reviewed),
+    textPassPct: pct(textPassRecent, textReviewerTotal)
+  };
 
   const alerts = [];
   const actionStatus = String(action.status || '');
-  if (actionStatus.includes('UNKNOWN') || actionStatus.includes('COOLDOWN') || actionStatus.includes('ERROR')) {
+  if (actionStatus.includes('UNKNOWN') || actionStatus.includes('COOLDOWN') || actionStatus.includes('ERROR') || actionStatus.includes('HOLD')) {
     alerts.push({
       level: 'warn',
       station: activeStation,
-      title: `Trạng thái phiên gần nhất: ${actionStatus}`,
-      detail: `Work ${shortId(action.work_id)} (${action.role || 'N/A'}) đang chờ đọc lại hoặc cooldown an toàn (không gửi lặp mù).`
+      title: `Cổng kiểm soát: ${actionStatus}`,
+      detail: action.work_id
+        ? `Work ${shortId(action.work_id)} (${action.role || 'N/A'}) đang chờ đọc lại hoặc cooldown an toàn (không gửi lặp mù).`
+        : 'Supervisor đang giữ trạng thái an toàn theo luật cổng chất lượng trước khi mở phiên gửi mới.'
     });
   }
   if (readyToPublish === 0) {
@@ -284,10 +361,9 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
       level: 'info',
       station: 'publish_hub',
       title: 'Kho xuất bản READY đang trống (0 bài)',
-      detail: `Hôm nay đã đăng ${publishedTodayList.length} bài xác thực. Dây chuyền đang sản xuất lô mới từ Text → P2 → S01.`
+      detail: `24h qua đã đăng ${publishedLast24hList.length} bài xác thực. Dây chuyền đang sản xuất lô mới từ Text → P2 → S01.`
     });
   }
-  const missingP4Total = Object.values(missingP4).reduce((acc, v) => acc + (Number(v) || 0), 0);
   if (missingP4Total > 0) {
     alerts.push({
       level: 'info',
@@ -304,10 +380,10 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
       name: 'Radar & Nhập Liệu',
       subtitle: 'CP247 · CP257 Queue',
       status: activeStation === 'radar' ? 'active' : 'healthy',
-      primaryMetric: Number(stageCounts.p2_packet_present || 0),
+      primaryMetric: p2Packets,
       primaryLabel: 'Gói đầu vào',
       metrics: [
-        { label: 'Tuyến tiếp theo', value: funnel.next_route ? 'Tạo mới P2→P3' : 'Đang quét' },
+        { label: 'Tuyến tiếp theo', value: funnelRaw.next_route ? 'Tạo mới P2→P3' : 'Đang quét' },
         { label: 'AGY Calls (FB)', value: '0 (100% Helium)' }
       ]
     },
@@ -320,7 +396,7 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
       primaryMetric: textPassRecent,
       primaryLabel: 'PASS gần đây',
       metrics: [
-        { label: 'Review gần đây', value: `${textPassRecent} PASS / ${textHoldRecent} HOLD` },
+        { label: 'Review gần đây', value: `${textPassRecent} PASS / ${textReviseRecent} REVISE / ${textHoldRecent} HOLD` },
         { label: 'Parser CP401', value: 'Natural Case OK' }
       ]
     },
@@ -343,10 +419,10 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
       name: 'Xưởng Sinh Ảnh Gốc',
       subtitle: 'S01 · Helium 200s Budget',
       status: activeStation === 's01_media' ? 'active' : 'healthy',
-      primaryMetric: Number(stageCounts.source_S01_on_disk || 0),
+      primaryMetric: s01OnDisk,
       primaryLabel: 'Ảnh S01 trên đĩa',
       metrics: [
-        { label: 'P3 hoàn chỉnh', value: String(stageCounts.p3_final_on_disk || 0) },
+        { label: 'P3 hoàn chỉnh', value: String(p3OnDisk) },
         { label: 'Ngân sách chờ', value: '200s / 350s cap' }
       ]
     },
@@ -356,10 +432,10 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
       name: 'Kiểm Định Pixel Mù',
       subtitle: 'P4 · Prompt V5 Tự Nhiên',
       status: activeStation === 'p4_pixel' ? 'active' : (missingP4Total > 0 ? 'warn' : 'healthy'),
-      primaryMetric: Number(stageCounts.native_P4_pixel_evidence || 0),
+      primaryMetric: p4Verified,
       primaryLabel: 'Chứng cứ Pixel P4',
       metrics: [
-        { label: 'Nguồn chưa claim', value: String(funnel.new_unclaimed_P3_P4_sources || 0) },
+        { label: 'Nguồn chưa claim', value: String(funnelRaw.new_unclaimed_P3_P4_sources || 0) },
         { label: 'Hold bảo vệ cũ', value: String(missingP4Total) }
       ]
     },
@@ -369,10 +445,10 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
       name: 'Thẩm Định Độc Lập',
       subtitle: 'P5 · CP335 Ảnh + Chữ',
       status: activeStation === 'p5_review' ? 'active' : 'healthy',
-      primaryMetric: Number(stageCounts.P5_risk_safe || 0),
-      primaryLabel: 'P5 An toàn (Risk Safe)',
+      primaryMetric: p5RiskSafe,
+      primaryLabel: 'P5 Risk-Safe',
       metrics: [
-        { label: 'Tổng bản P5', value: String(stageCounts.P5_independent_reviewer_capture_present || 0) },
+        { label: 'Tổng bản P5', value: String(p5Reviewed) },
         { label: 'Yêu cầu sửa', value: String(stageCounts.P5_material_revise || 0) }
       ]
     },
@@ -410,13 +486,16 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
     kpis: {
       publishedToday: publishedLast24hList.length,
       readyToPublish,
-      p2Packets: Number(stageCounts.p2_packet_present || 0),
-      s01OnDisk: Number(stageCounts.source_S01_on_disk || 0),
-      p4Verified: Number(stageCounts.native_P4_pixel_evidence || 0),
-      p5Reviewed: Number(stageCounts.P5_independent_reviewer_capture_present || 0),
-      p5RiskSafe: Number(stageCounts.P5_risk_safe || 0),
-      p5Unpublished: Number(funnel.new_P5_risk_safe_unpublished || 0)
+      p2Packets,
+      s01OnDisk,
+      p4Verified,
+      p5Reviewed,
+      p5RiskSafe,
+      p5Unpublished: Number(funnelRaw.new_P5_risk_safe_unpublished || 0)
     },
+    quality,
+    funnel,
+    hourlyActivity,
     surfaces: {
       facebookFeed: Number(surfacesRaw.facebook_feed || 0),
       facebookStory: Number(surfacesRaw.facebook_story || 0),
