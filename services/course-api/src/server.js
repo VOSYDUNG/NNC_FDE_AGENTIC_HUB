@@ -21,6 +21,7 @@ import {
   setSessionCookie,
   verifyCredentials
 } from './auth.js';
+import { getCachedM6Telemetry } from './m6Telemetry.js';
 
 const app = express();
 const port = Number(process.env.PORT || 3100);
@@ -68,6 +69,11 @@ app.get('/api/health', (_req, res) => {
     smtpConfigured: hasSmtp,
     time: new Date().toISOString()
   });
+});
+
+// --- M6 FDE Factory Live Telemetry (read-only, sanitized, 3s cache) ---
+app.get('/api/m6/telemetry', (_req, res) => {
+  res.json(getCachedM6Telemetry());
 });
 
 // --- Auth endpoints (Admin / CRM) ---

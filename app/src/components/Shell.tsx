@@ -148,6 +148,13 @@ export function Shell() {
           >
             FDE OS
           </NavLink>
+          <NavLink 
+            to="/m6"
+            onMouseEnter={playHoverSound}
+            onClick={playClickSound}
+          >
+            Nhà máy M6
+          </NavLink>
         </nav>
       </header>
 

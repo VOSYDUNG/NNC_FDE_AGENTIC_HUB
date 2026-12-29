@@ -8,6 +8,7 @@ import { BookingPage } from './pages/BookingPage';
 import { AdminPage } from './pages/AdminPage';
 import { CrmPage } from './pages/CrmPage';
 import { OsDashboardPage } from './pages/os/OsDashboardPage';
+import { M6FactoryPage } from './pages/M6FactoryPage';
 import { ModulePlaceholder } from './pages/ModulePlaceholder';
 
 export default function App() {
@@ -24,6 +25,7 @@ export default function App() {
           <Route path="admin" element={<AdminPage config={config} />} />
           <Route path="os" element={<OsDashboardPage config={config} />} />
           <Route path="os/*" element={<OsDashboardPage config={config} />} />
+          <Route path="m6" element={<M6FactoryPage config={config} />} />
           <Route path="duyet-chi" element={<Navigate to="/" replace />} />
           <Route path="*" element={<ModulePlaceholder lesson="404" title="Không tìm thấy trang" description="Kiểm tra lại đường dẫn." />} />
         </Route>
