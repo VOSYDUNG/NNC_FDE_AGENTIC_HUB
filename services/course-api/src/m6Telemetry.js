@@ -544,7 +544,7 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
   };
 }
 
-export function getM6TelemetryCached(force = false) {
+export function getCachedM6Telemetry(force = false) {
   const now = Date.now();
   if (!force && cachedPayload && (now - cachedAt) < CACHE_TTL_MS) {
     return cachedPayload;
@@ -553,3 +553,5 @@ export function getM6TelemetryCached(force = false) {
   cachedAt = now;
   return cachedPayload;
 }
+
+export const getM6TelemetryCached = getCachedM6Telemetry;

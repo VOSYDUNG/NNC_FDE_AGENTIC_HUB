@@ -3,9 +3,16 @@
    Focused 100% on live current work (no historical charts or logs)
    ========================================================================== */
 
+.m6b-shell,
+.m6b-shell * {
+  box-sizing: border-box;
+}
+
 .m6b-shell {
   display: grid;
-  grid-template-columns: 256px minmax(0, 1fr);
+  grid-template-columns: 244px minmax(0, 1fr);
+  width: 100%;
+  max-width: 100%;
   min-height: calc(100vh - 64px);
   background: #0d0e11;
   color: #e6e8ec;
