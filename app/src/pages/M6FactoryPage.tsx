@@ -253,9 +253,9 @@ export function M6FactoryPage(_props?: { config?: unknown }) {
     accent: string;
   }> = [
     { key: 'todo', title: 'Chờ xử lý', total: board?.counts.todo ?? cols.todo.length, icon: '○', accent: '#94a3b8' },
-    { key: 'working', title: 'Đang chạy thật', total: board?.counts.working ?? cols.working.length, icon: '◔', accent: '#f59e0b' },
-    { key: 'review', title: 'Chờ duyệt QA', total: board?.counts.review ?? cols.review.length, icon: '◐', accent: '#a855f7' },
-    { key: 'done', title: 'Đã xong', total: board?.counts.done ?? cols.done.length, icon: '●', accent: '#22c55e' }
+    { key: 'working', title: 'Đang thực hiện', total: board?.counts.working ?? cols.working.length, icon: '◔', accent: '#f59e0b' },
+    { key: 'review', title: 'Chờ kiểm duyệt', total: board?.counts.review ?? cols.review.length, icon: '◐', accent: '#a855f7' },
+    { key: 'done', title: 'Đã hoàn tất', total: board?.counts.done ?? cols.done.length, icon: '●', accent: '#22c55e' }
   ];
 
   return (
@@ -321,12 +321,12 @@ export function M6FactoryPage(_props?: { config?: unknown }) {
 
           <div className="m6b-sidebar-foot">
             <div className="m6b-foot-row">
-              <span>Tiến trình OS thật</span>
+              <span>Tác vụ đang chạy</span>
               <strong>{data?.supervisor.processes.length ?? 0}</strong>
             </div>
             <div className="m6b-foot-row">
-              <span>Nhịp quét</span>
-              <strong>Mỗi 5s · +{tickDelta}s</strong>
+              <span>Tự làm mới</span>
+              <strong>5 giây · +{tickDelta}s</strong>
             </div>
           </div>
         </aside>
@@ -335,13 +335,13 @@ export function M6FactoryPage(_props?: { config?: unknown }) {
         <div className="m6b-main">
           <header className="m6b-topbar">
             <div className="m6b-topbar-left">
-              <h1 className="m6b-board-title">Board</h1>
+              <h1 className="m6b-board-title">Sàn vận hành</h1>
               <div className="m6b-search-wrap">
                 <span className="m6b-search-ico">⌕</span>
                 <input
                   type="text"
                   className="m6b-search-input"
-                  placeholder="Tìm mã bài, tiêu đề, PID..."
+                  placeholder="Tìm mã bài, tiêu đề, công đoạn..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
@@ -349,7 +349,7 @@ export function M6FactoryPage(_props?: { config?: unknown }) {
             </div>
 
             <div className="m6b-topbar-right">
-              <div className="m6b-meter" title="Số tiến trình agent thật đang chạy trên máy chủ Vostro">
+              <div className="m6b-meter" title="Số trạm đang làm việc tại thời điểm hiện tại">
                 <div className="m6b-meter-bars">
                   {Array.from({ length: totalAgents }).map((_, i) => (
                     <span
@@ -360,7 +360,7 @@ export function M6FactoryPage(_props?: { config?: unknown }) {
                   ))}
                 </div>
                 <span className="m6b-meter-label">
-                  {workingCount} / {totalAgents} đang chạy thật
+                  {workingCount} / {totalAgents} đang làm việc
                 </span>
               </div>
 
@@ -409,7 +409,7 @@ export function M6FactoryPage(_props?: { config?: unknown }) {
                 </div>
                 <div className="m6b-inflight-body">
                   <div className="m6b-inflight-top">
-                    <span className="m6b-live-tag">● LIVE OS PROCESS · {inFlight.badge}</span>
+                    <span className="m6b-live-tag">● ĐANG XỬ LÝ TRỰC TIẾP · {inFlight.id}</span>
                     <span className="m6b-live-clock">
                       ⏱ {formatDuration((inFlight.elapsedSec || 0) + tickDelta)}
                     </span>

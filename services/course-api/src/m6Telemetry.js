@@ -47,8 +47,8 @@ function cleanHeadline(raw) {
 
 function inferTag(title, sourceKind, stage) {
   const t = String(title || '').toLowerCase();
-  if (stage === 'live_proc') return { label: 'Đang chạy thật', tone: 'amber' };
-  if (stage === 'revise') return { label: 'Cần sửa P5', tone: 'amber' };
+  if (stage === 'live_proc') return { label: 'Đang xử lý', tone: 'amber' };
+  if (stage === 'revise') return { label: 'Cần chỉnh ảnh', tone: 'amber' };
   if (stage === 'published') return { label: 'Đã lên sóng', tone: 'emerald' };
   if (t.includes('vành đai') || t.includes('metro') || t.includes('giao thông') || t.includes('tp.hcm') || t.includes('tp. hồ chí minh') || t.includes('thành phố')) {
     return { label: 'Đô thị', tone: 'blue' };
@@ -62,7 +62,7 @@ function inferTag(title, sourceKind, stage) {
   if (String(sourceKind || '').includes('LOCAL_NEWS')) {
     return { label: 'Tin địa phương', tone: 'slate' };
   }
-  return { label: 'Nội dung M6', tone: 'indigo' };
+  return { label: 'Nội dung mới', tone: 'indigo' };
 }
 
 function parseElapsedSeconds(etime) {
@@ -102,48 +102,64 @@ function detectLiveProcesses() {
 
       let station = 'supervisor';
       let agentId = 'zoe';
-      let label = 'Điều phối M6';
-      let actionText = `Đang chạy ${scriptName}${subCmd ? ` ${subCmd}` : ''}`;
+      let label = 'Điều phối dây chuyền';
+      let taskTitle = 'Giám sát dây chuyền tự động';
+      let stageCode = 'ĐIỀU PHỐI';
+      let actionText = 'Đang điều phối nhịp vận hành toàn sàn';
 
       if (cmd.includes('uahay_m6_supervisor')) {
         station = 'supervisor';
         agentId = 'zoe';
-        label = 'Điều phối M6';
-        actionText = 'Đang chạy vòng điều phối tick M6';
+        label = 'Điều phối dây chuyền';
+        taskTitle = 'Giám sát dây chuyền tự động';
+        stageCode = 'ĐIỀU PHỐI';
+        actionText = 'Đang điều phối nhịp vận hành toàn sàn';
       } else if (cmd.includes('cp258') || cmd.includes('cp327') || cmd.includes('cp257') || cmd.includes('editorial') || cmd.includes('text_runner')) {
         station = 'text_qa';
         agentId = 'grape';
-        label = 'Biên tập Text';
-        actionText = cmd.includes('cp327') ? 'Đang nạp & chuẩn bị nguồn tin mới' : 'Đang viết & duyệt bài Text (Gemini Web)';
+        label = 'Biên tập nội dung';
+        taskTitle = cmd.includes('cp327') ? 'Quét & chọn lọc tin mới' : 'Biên tập & kiểm chứng bài viết';
+        stageCode = 'BIÊN TẬP';
+        actionText = cmd.includes('cp327') ? 'Đang nạp và chọn lọc nguồn tin mới' : 'Đang viết và rà soát nội dung bài mới';
+      } else if (cmd.includes('cp261') || cmd.includes('gemini_worker') || cmd.includes('s01') || cmd.includes('media_')) {
+        station = 's01_media';
+        agentId = 'berry';
+        label = 'Xưởng hình ảnh';
+        taskTitle = 'Tạo bộ hình ảnh minh họa';
+        stageCode = 'HÌNH ẢNH';
+        actionText = 'Đang dựng bộ ảnh minh họa cho bài viết';
       } else if (cmd.includes('cp260') || cmd.includes('cp259') || cmd.includes('web_p2')) {
         station = 'p2_plan';
         agentId = 'peach';
-        label = 'Lập gói P2';
-        actionText = 'Đang lập & đối chiếu gói kịch bản P2';
-      } else if (cmd.includes('gemini_worker') || cmd.includes('s01') || cmd.includes('media_')) {
-        station = 's01_media';
-        agentId = 'berry';
-        label = 'Xưởng ảnh S01';
-        actionText = 'Đang sinh ảnh trực tiếp trên Helium';
+        label = 'Lên kịch bản';
+        taskTitle = 'Dựng kịch bản & bố cục hình ảnh';
+        stageCode = 'KỊCH BẢN';
+        actionText = 'Đang dựng kịch bản chi tiết cho bài viết';
       } else if (cmd.includes('cp263') || cmd.includes('p3_pixels') || cmd.includes('native_visual') || cmd.includes('p4')) {
         station = 'p4_pixel';
         agentId = 'mocha';
-        label = 'Kiểm Pixel P4';
-        actionText = 'Đang kiểm định pixel & biên nhận P4';
+        label = 'Kiểm tra ảnh';
+        taskTitle = 'Kiểm tra độ sắc nét & bố cục ảnh';
+        stageCode = 'KIỂM ẢNH';
+        actionText = 'Đang kiểm tra chất lượng và độ nét hình ảnh';
       } else if (cmd.includes('cp265') || cmd.includes('cp335') || cmd.includes('cp337') || cmd.includes('p5') || cmd.includes('dossier') || cmd.includes('reviewer')) {
         station = 'p5_review';
         agentId = 'biscuit';
-        label = 'Thẩm định P5';
+        label = 'Thẩm định cuối';
+        taskTitle = cmd.includes('cp337') ? 'Tinh chỉnh hình ảnh theo góp ý' : 'Thẩm định an toàn & chất lượng bài';
+        stageCode = 'THẨM ĐỊNH';
         actionText = cmd.includes('cp265')
-          ? 'Đang lập hồ sơ kiểm định P5 (dossier)'
+          ? 'Đang tổng hợp hồ sơ kiểm duyệt chất lượng'
           : cmd.includes('cp337')
-            ? 'Đang tinh chỉnh ảnh theo góp ý P5'
-            : 'Đang thẩm định rủi ro độc lập P5';
+            ? 'Đang tinh chỉnh lại ảnh cho đạt chuẩn'
+            : 'Đang thẩm định an toàn trước khi đăng';
       } else if (cmd.includes('publish') || cmd.includes('cp315') || cmd.includes('cp319')) {
         station = 'publish_hub';
         agentId = 'pebble';
-        label = 'Xuất bản S6';
-        actionText = 'Đang đẩy bài lên Facebook & Instagram';
+        label = 'Đăng đa kênh';
+        taskTitle = 'Xuất bản bài lên Facebook & Instagram';
+        stageCode = 'XUẤT BẢN';
+        actionText = 'Đang đăng bài lên các kênh Facebook & IG';
       }
 
       const idMatch = cmd.match(/(?:UAHAY-WEB-|CP257-WEB-TEXT-)([a-f0-9]{6,24})/i);
@@ -154,8 +170,8 @@ function detectLiveProcesses() {
         station,
         agentId,
         label,
-        scriptName,
-        subCmd,
+        taskTitle,
+        stageCode,
         actionText,
         workHash: idMatch ? idMatch[1] : null
       });
@@ -300,9 +316,9 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
         id: ticketCode(cid),
         hash: h,
         title: meta.title,
-        subtitle: st === 'PUBLISHED_VERIFIED' ? 'Đã lên sóng FB & IG' : 'Sẵn sàng xuất bản',
+        subtitle: st === 'PUBLISHED_VERIFIED' ? 'Đã lên sóng Facebook & IG' : 'Sẵn sàng xuất bản',
         tag: inferTag(meta.title, meta.sourceKind, 'published'),
-        badge: st === 'PUBLISHED_VERIFIED' ? '+4 kênh' : 'Ready',
+        badge: st === 'PUBLISHED_VERIFIED' ? '+4 kênh' : 'Sẵn sàng',
         column: 'done',
         agentId: 'pebble',
         permalink,
@@ -311,29 +327,28 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
     }
   }
 
-  // 2) WORKING — STRICTLY 100% REAL RUNNING OS PROCESSES ONLY!
+  // 2) WORKING — STRICTLY 100% REAL RUNNING TASKS ONLY (HUMAN-FRIENDLY LABELS)
   const workingCards = [];
   for (const p of liveProcs) {
     const meta = p.workHash ? resolveMeta(p.workHash) : null;
     if (p.workHash) seenHashes.add(p.workHash);
     workingCards.push({
-      id: p.workHash ? ticketCode(p.workHash) : `PID-${p.pid}`,
-      hash: p.workHash || `pid-${p.pid}`,
-      title: meta ? meta.title : `${p.label} · ${p.scriptName}`,
+      id: p.workHash ? ticketCode(p.workHash) : p.stageCode,
+      hash: p.workHash || `task-${p.pid}`,
+      title: meta ? meta.title : p.taskTitle,
       subtitle: p.actionText,
       tag: inferTag(meta?.title || p.label, meta?.sourceKind || '', 'live_proc'),
-      badge: `PID ${p.pid}`,
+      badge: 'Đang chạy',
       column: 'working',
       agentId: p.agentId,
       isLiveProcess: true,
       elapsedSec: p.elapsedSec,
       elapsedLabel: p.etime,
-      scriptName: p.scriptName,
       updatedAt: new Date(nowMs).toISOString()
     });
   }
 
-  // 3) IN REVIEW — Real items currently waiting in P2/P5 review queue
+  // 3) IN REVIEW — Real items currently waiting in review queue
   const reviewCards = [];
   const p2ReviewDirs = listRecentDirs(path.join(rootDir, 'web_p2_cp260'), 12);
   for (const d of p2ReviewDirs) {
@@ -348,9 +363,9 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
       id: ticketCode(d.name),
       hash: h,
       title: meta.title,
-      subtitle: 'Hàng đợi đối chiếu P2',
+      subtitle: 'Chờ duyệt kịch bản & nội dung',
       tag: inferTag(meta.title, meta.sourceKind, 'review'),
-      badge: 'P2 QA',
+      badge: 'Duyệt kịch bản',
       column: 'review',
       agentId: 'peach',
       updatedAt: new Date(d.mtimeMs).toISOString()
@@ -368,9 +383,9 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
         id: ticketCode(s.content_id),
         hash: h,
         title: meta.title,
-        subtitle: s.P5_material_revise ? 'Chờ tinh chỉnh ảnh (P5 Revise)' : 'Chờ thẩm định rủi ro P5',
+        subtitle: s.P5_material_revise ? 'Chờ chỉnh lại hình ảnh cho đạt chuẩn' : 'Chờ thẩm định an toàn trước khi đăng',
         tag: inferTag(meta.title, meta.sourceKind, s.P5_material_revise ? 'revise' : 'review'),
-        badge: s.P5_material_revise ? 'Revise' : 'P5 QA',
+        badge: s.P5_material_revise ? 'Chỉnh ảnh' : 'Thẩm định',
         column: 'review',
         agentId: 'biscuit',
         updatedAt: funnelRaw.at || new Date(nowMs).toISOString()
@@ -404,27 +419,27 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
       title,
       subtitle: 'Chờ trạm nhận bài',
       tag: inferTag(title, doc.source_kind, 'todo'),
-      badge: 'Queue',
+      badge: 'Hàng chờ',
       column: 'todo',
       agentId: null,
       updatedAt: doc.created_at || new Date(f.mtimeMs).toISOString()
     });
   }
 
-  // 5) AGENTS ROSTER — STRICT GROUND TRUTH: ONLY GREEN/WORKING IF REAL OS PROCESS IS RUNNING!
+  // 5) AGENTS ROSTER — HUMAN-FRIENDLY VIETNAMESE ROLES
   const procByAgent = new Map();
   for (const p of liveProcs) {
     if (!procByAgent.has(p.agentId)) procByAgent.set(p.agentId, p);
   }
 
   const agentSpecs = [
-    { id: 'zoe', name: 'Zoe', role: 'Lead', engine: 'M6 Supervisor', station: 'supervisor', mascot: 'lead', color: '#34d399' },
-    { id: 'grape', name: 'Grape', role: 'Text Author', engine: 'Gemini Web', station: 'text_qa', mascot: 'writer', color: '#a78bfa' },
-    { id: 'peach', name: 'Peach', role: 'P2 Planner', engine: 'Gemini Web', station: 'p2_plan', mascot: 'planner', color: '#fb923c' },
-    { id: 'berry', name: 'Berry', role: 'S01 Visual', engine: 'Helium', station: 's01_media', mascot: 'artist', color: '#f472b6' },
-    { id: 'mocha', name: 'Mocha', role: 'P4 Pixel', engine: 'Visual QA', station: 'p4_pixel', mascot: 'inspector', color: '#38bdf8' },
-    { id: 'biscuit', name: 'Biscuit', role: 'P5 Reviewer', engine: 'Risk Gate', station: 'p5_review', mascot: 'reviewer', color: '#facc15' },
-    { id: 'pebble', name: 'Pebble', role: 'Publisher', engine: 'FB · IG', station: 'publish_hub', mascot: 'shipper', color: '#818cf8' }
+    { id: 'zoe', name: 'Zoe', role: 'Trưởng sàn', engine: 'Điều phối', station: 'supervisor', mascot: 'lead', color: '#34d399' },
+    { id: 'grape', name: 'Grape', role: 'Biên tập viên', engine: 'Viết bài', station: 'text_qa', mascot: 'writer', color: '#a78bfa' },
+    { id: 'peach', name: 'Peach', role: 'Lên kịch bản', engine: 'Bố cục', station: 'p2_plan', mascot: 'planner', color: '#fb923c' },
+    { id: 'berry', name: 'Berry', role: 'Thiết kế ảnh', engine: 'Tạo ảnh', station: 's01_media', mascot: 'artist', color: '#f472b6' },
+    { id: 'mocha', name: 'Mocha', role: 'Kiểm tra ảnh', engine: 'Sắc nét', station: 'p4_pixel', mascot: 'inspector', color: '#38bdf8' },
+    { id: 'biscuit', name: 'Biscuit', role: 'Thẩm định cuối', engine: 'Duyệt bài', station: 'p5_review', mascot: 'reviewer', color: '#facc15' },
+    { id: 'pebble', name: 'Pebble', role: 'Đăng đa kênh', engine: 'FB · IG', station: 'publish_hub', mascot: 'shipper', color: '#818cf8' }
   ];
 
   const agents = agentSpecs.map((spec) => {
@@ -435,7 +450,7 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
     if (proc) {
       activityText = proc.actionText;
     } else if (spec.id === 'pebble' && publishedToday > 0) {
-      activityText = `Nghỉ · Đã xuất ${publishedToday} bài (24h)`;
+      activityText = `Nghỉ · Đã đăng ${publishedToday} bài (24h)`;
     }
     return {
       ...spec,
@@ -444,7 +459,7 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
       pid: proc?.pid || null,
       elapsed: proc?.etime || null,
       elapsedSec: proc?.elapsedSec || 0,
-      currentTicketId: proc ? (proc.workHash ? ticketCode(proc.workHash) : `PID-${proc.pid}`) : null,
+      currentTicketId: proc ? (proc.workHash ? ticketCode(proc.workHash) : proc.stageCode) : null,
       activityText
     };
   });
