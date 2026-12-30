@@ -194,11 +194,11 @@
 
 /* ---------- 2. LIVING POOL-TO-POOL FLOOR ---------- */
 .p2p-floor {
-  background: #12151c;
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  border-radius: 16px;
-  padding: 14px 16px 16px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  background: linear-gradient(180deg, #131926 0%, #0f141e 100%);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 18px;
+  padding: 16px 18px 14px;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.06);
   overflow-x: auto;
 }
 
@@ -207,92 +207,117 @@
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 14px;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.1);
 }
 
 .p2p-floor-title {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  font-weight: 600;
-  color: #f1f5f9;
+  gap: 9px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #f8fafc;
 }
 
 .p2p-floor-dot {
-  width: 8px;
-  height: 8px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
   background: #38bdf8;
-  box-shadow: 0 0 10px rgba(56, 189, 248, 0.8);
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.85);
   animation: p2p-pulse 1.8s infinite;
 }
 
+.p2p-floor-dot.is-active {
+  background: #4ade80;
+  box-shadow: 0 0 12px rgba(74, 222, 128, 0.9);
+}
+
+.p2p-floor-dot.is-buffered {
+  background: #818cf8;
+  box-shadow: 0 0 12px rgba(129, 140, 248, 0.85);
+}
+
 .p2p-floor-tip {
-  font-size: 11.5px;
-  color: #64748b;
+  font-size: 12px;
+  color: #94a3b8;
 }
 
 .p2p-floor-tip strong {
-  color: #94a3b8;
+  color: #cbd5e1;
 }
 
 .p2p-line {
   display: flex;
   align-items: center;
   gap: 4px;
-  min-width: 1160px;
-  padding: 8px 2px 12px;
+  min-width: 1180px;
+  padding: 10px 4px 6px;
 }
 
-/* ---------- POOL CAPSULE ---------- */
+/* ---------- POOL CAPSULE (GLASS CYLINDER TANK) ---------- */
 .p2p-pool {
-  flex: 0 0 68px;
+  flex: 0 0 74px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 5px;
-  padding: 6px 4px;
-  border-radius: 12px;
-  background: transparent;
-  border: 1px solid transparent;
+  gap: 6px;
+  padding: 7px 5px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(148, 163, 184, 0.14);
   cursor: pointer;
-  transition: transform 0.16s ease, border-color 0.16s ease, opacity 0.2s ease, background 0.16s ease;
+  transition: transform 0.16s ease, border-color 0.16s ease, opacity 0.2s ease, background 0.16s ease, box-shadow 0.16s ease;
 }
 
 .p2p-pool:hover {
   transform: translateY(-2px);
-  background: rgba(255, 255, 255, 0.03);
-  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.055);
+  border-color: color-mix(in srgb, var(--pool-color) 65%, rgba(255, 255, 255, 0.22));
 }
 
 .p2p-pool.is-highlighted {
-  background: color-mix(in srgb, var(--pool-color) 12%, transparent);
+  background: color-mix(in srgb, var(--pool-color) 16%, #131926);
   border-color: var(--pool-color);
-  box-shadow: 0 0 18px color-mix(in srgb, var(--pool-color) 28%, transparent);
+  box-shadow: 0 0 22px color-mix(in srgb, var(--pool-color) 36%, transparent);
 }
 
 .p2p-pool.is-dimmed {
-  opacity: 0.28;
+  opacity: 0.78;
 }
 
 .p2p-pool-tank {
   position: relative;
-  width: 46px;
-  height: 76px;
+  width: 50px;
+  height: 82px;
   border-radius: 999px;
-  background: #0c0e14;
-  border: 1.5px solid color-mix(in srgb, var(--pool-color) 55%, rgba(255, 255, 255, 0.12));
+  background: linear-gradient(135deg, rgba(30, 41, 59, 0.85), rgba(15, 23, 42, 0.95));
+  border: 1.5px solid color-mix(in srgb, var(--pool-color) 45%, rgba(255, 255, 255, 0.18));
   overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.7);
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.65), inset 0 -2px 8px rgba(255, 255, 255, 0.05);
 }
 
 .p2p-pool.has-items .p2p-pool-tank {
-  box-shadow: 0 0 14px color-mix(in srgb, var(--pool-color) 25%, transparent), inset 0 0 10px rgba(0, 0, 0, 0.6);
+  border-color: color-mix(in srgb, var(--pool-color) 85%, #ffffff 15%);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--pool-color) 36%, transparent), inset 0 2px 10px rgba(0, 0, 0, 0.5);
+}
+
+.p2p-pool-glass-shine {
+  position: absolute;
+  top: 7px;
+  bottom: 7px;
+  left: 6px;
+  width: 5px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0.04));
+  z-index: 3;
+  pointer-events: none;
 }
 
 .p2p-pool-liquid {
@@ -300,56 +325,105 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--pool-color) 70%, #ffffff 10%), color-mix(in srgb, var(--pool-color) 35%, transparent));
-  opacity: 0.45;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--pool-color) 85%, #ffffff 15%), color-mix(in srgb, var(--pool-color) 48%, #0f172a));
+  opacity: 0.75;
   transition: height 0.5s ease;
   animation: p2p-liquid-breathe 3.2s ease-in-out infinite;
 }
 
+.p2p-pool-meniscus {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: color-mix(in srgb, var(--pool-color) 65%, #ffffff 35%);
+  box-shadow: 0 0 8px var(--pool-color);
+}
+
 .p2p-pool-count {
   position: relative;
-  z-index: 2;
+  z-index: 4;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 13px;
-  font-weight: 700;
+  font-size: 15px;
+  font-weight: 800;
   color: #f8fafc;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95);
+}
+
+.p2p-pool.is-empty .p2p-pool-count {
+  color: #94a3b8;
 }
 
 .p2p-pool-name {
-  font-size: 10.5px;
-  font-weight: 600;
-  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: 700;
+  color: #e2e8f0;
   text-align: center;
   line-height: 1.2;
 }
 
 .p2p-pool-hint {
-  font-size: 9.5px;
+  font-size: 10px;
+  font-weight: 600;
   color: #64748b;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.1);
 }
 
-/* ---------- ENERGY PIPE ---------- */
+.p2p-pool-hint.is-filled {
+  color: #f1f5f9;
+  background: color-mix(in srgb, var(--pool-color) 28%, transparent);
+}
+
+/* ---------- ENERGY PIPE & Y-BRANCH ---------- */
 .p2p-pipe {
-  flex: 1 1 22px;
-  min-width: 18px;
+  flex: 1 1 26px;
+  min-width: 22px;
   display: flex;
   align-items: center;
   gap: 2px;
   transition: opacity 0.2s ease;
 }
 
-.p2p-pipe.is-dimmed {
-  opacity: 0.18;
+.p2p-pipe.is-dimmed,
+.p2p-branch-pipe.is-dimmed {
+  opacity: 0.65;
 }
 
 .p2p-pipe-rail {
   position: relative;
   flex: 1;
-  height: 4px;
+  height: 5px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(148, 163, 184, 0.16);
   overflow: hidden;
+}
+
+.p2p-branch-pipe {
+  flex: 0 0 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.2s ease;
+}
+
+.p2p-svg-dash-fast {
+  animation: p2p-dash-move 0.9s linear infinite;
+}
+
+.p2p-svg-dash-slow {
+  animation: p2p-dash-move 2.2s linear infinite;
+}
+
+.p2p-loop-svg-flow {
+  animation: p2p-dash-move 1.8s linear infinite;
+}
+
+@keyframes p2p-dash-move {
+  from { stroke-dashoffset: 36; }
+  to { stroke-dashoffset: 0; }
 }
 
 .p2p-pipe-beam {
@@ -393,45 +467,59 @@
 /* ---------- AGENT WORKSTATION ---------- */
 .p2p-station {
   position: relative;
-  flex: 1 1 155px;
-  min-width: 148px;
-  max-width: 215px;
+  flex: 1 1 158px;
+  min-width: 152px;
+  max-width: 220px;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 11px 11px;
-  border-radius: 14px;
-  background: #171b24;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 12px 12px;
+  border-radius: 15px;
+  background: linear-gradient(180deg, #1b2232 0%, #141925 100%);
+  border: 1px solid color-mix(in srgb, var(--agent-color) 28%, rgba(148, 163, 184, 0.18));
   text-align: left;
   cursor: pointer;
   overflow: hidden;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.06);
   transition: transform 0.16s ease, border-color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+}
+
+.p2p-station-accent {
+  position: absolute;
+  top: 0;
+  left: 14px;
+  right: 14px;
+  height: 2px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--agent-color) 65%, transparent);
+  opacity: 0.65;
 }
 
 .p2p-station:hover {
   transform: translateY(-2px);
-  border-color: color-mix(in srgb, var(--agent-color) 55%, transparent);
+  border-color: color-mix(in srgb, var(--agent-color) 70%, transparent);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35), 0 0 18px color-mix(in srgb, var(--agent-color) 18%, transparent);
 }
 
 .p2p-station.is-working {
-  border-color: color-mix(in srgb, var(--agent-color) 75%, transparent);
-  background: linear-gradient(160deg, color-mix(in srgb, var(--agent-color) 14%, transparent), #161a23 62%);
-  box-shadow: 0 0 24px color-mix(in srgb, var(--agent-color) 22%, transparent);
+  border-color: color-mix(in srgb, var(--agent-color) 85%, #ffffff 10%);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--agent-color) 20%, #161d2b), #131824 66%);
+  box-shadow: 0 0 28px color-mix(in srgb, var(--agent-color) 28%, transparent);
 }
 
 .p2p-station.is-selected {
   border-color: var(--agent-color);
-  box-shadow: 0 0 28px color-mix(in srgb, var(--agent-color) 32%, transparent);
+  box-shadow: 0 0 30px color-mix(in srgb, var(--agent-color) 40%, transparent);
 }
 
+/* Never black out other stations when one is focused */
 .p2p-station.is-dimmed {
-  opacity: 0.3;
+  opacity: 0.82;
 }
 
 .p2p-station.is-compact {
-  padding: 8px 9px;
-  min-width: 158px;
+  padding: 9px 10px;
+  min-width: 162px;
   gap: 5px;
 }
 
@@ -563,104 +651,97 @@
 
 .p2p-idle-pill {
   font-size: 10.5px;
-  color: #64748b;
-  padding: 2px 8px;
+  color: #94a3b8;
+  padding: 3px 9px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px dashed rgba(255, 255, 255, 0.08);
+  background: rgba(148, 163, 184, 0.08);
+  border: 1px solid rgba(148, 163, 184, 0.16);
 }
 
 /* ---------- CREATIVE STUDIO POD (PEACH + BERRY) ---------- */
 .p2p-studio-pod {
-  flex: 1 1 178px;
-  min-width: 174px;
-  padding: 8px;
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px dashed rgba(244, 114, 182, 0.25);
+  flex: 1 1 182px;
+  min-width: 178px;
+  padding: 9px;
+  border-radius: 17px;
+  background: linear-gradient(180deg, rgba(244, 114, 182, 0.06), rgba(251, 146, 60, 0.04));
+  border: 1px solid rgba(244, 114, 182, 0.32);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 7px;
 }
 
 .p2p-studio-pod.is-working {
-  border-style: solid;
-  border-color: rgba(244, 114, 182, 0.5);
-  background: rgba(244, 114, 182, 0.05);
+  border-color: rgba(244, 114, 182, 0.65);
+  box-shadow: 0 0 24px rgba(244, 114, 182, 0.16);
 }
 
 .p2p-studio-label {
-  font-size: 9.5px;
+  font-size: 10px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: #f472b6;
+  color: #f9a8d4;
   padding-left: 4px;
 }
 
 .p2p-studio-stack {
   display: flex;
   flex-direction: column;
-  gap: 7px;
-}
-
-/* ---------- LOOP-BACK FEEDBACK RAIL ---------- */
-.p2p-loopback {
-  display: flex;
-  align-items: center;
   gap: 8px;
-  margin-top: 6px;
-  padding: 6px 12px;
-  border-radius: 10px;
-  background: rgba(250, 204, 21, 0.04);
-  border: 1px dashed rgba(250, 204, 21, 0.2);
 }
 
-.p2p-loop-arrow {
+/* ---------- CURVED GLOWING LOOP-BACK PIPE (BISCUIT -> BERRY) ---------- */
+.p2p-loopback-wrap {
+  position: relative;
+  min-width: 1180px;
+  height: 54px;
+  margin-top: -2px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 2px;
+}
+
+.p2p-loopback-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.p2p-loop-pill {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(250, 204, 21, 0.45);
+  background: #171d2a;
+  color: #fef08a;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45), 0 0 14px rgba(250, 204, 21, 0.14);
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.p2p-loop-pill:hover {
+  transform: translateY(-1px);
+  border-color: #facc15;
+}
+
+.p2p-loop-icon {
   color: #facc15;
   font-size: 13px;
 }
 
-.p2p-loop-track {
-  position: relative;
-  flex: 1;
-  height: 2px;
-  background: rgba(250, 204, 21, 0.2);
-  border-radius: 999px;
-  overflow: hidden;
-}
-
-.p2p-loop-dot {
-  position: absolute;
-  top: -2px;
-  width: 16px;
-  height: 6px;
-  border-radius: 999px;
-  background: #facc15;
-  box-shadow: 0 0 8px #facc15;
-  animation: p2p-loop-reverse 3.2s linear infinite;
-}
-
-.p2p-loop-dot.d2 {
-  animation-delay: 1.6s;
-}
-
-.p2p-loop-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 11px;
-  border-radius: 999px;
-  border: 1px solid rgba(250, 204, 21, 0.35);
-  background: rgba(250, 204, 21, 0.08);
-  color: #fef08a;
-  font-size: 11px;
-  cursor: pointer;
-}
-
 .p2p-loop-dir {
-  color: #f472b6;
-  font-weight: 600;
+  color: #f9a8d4;
+  font-weight: 700;
 }
 
 /* ---------- 3. RECENTLY BROADCAST STRIP ---------- */

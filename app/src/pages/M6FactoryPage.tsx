@@ -35,6 +35,7 @@ interface BoardAgent {
   elapsedSec?: number;
   currentTicketId: string | null;
   activityText: string;
+  idleReason?: string;
   activeCard?: BoardCard | null;
 }
 
@@ -47,6 +48,7 @@ interface PoolBucket {
   toAgents: string[];
   count: number;
   reviseCount?: number;
+  emptyNote?: string;
   items: BoardCard[];
 }
 
@@ -65,6 +67,12 @@ interface M6TelemetryPayload {
     agents: BoardAgent[];
     pools?: PoolBucket[];
     reviseLoopCount?: number;
+    flowStatus?: {
+      mode: 'active' | 'buffered' | 'idle';
+      headline: string;
+      detail: string;
+      parallelActive?: boolean;
+    };
     columns: {
       todo: BoardCard[];
       working: BoardCard[];
@@ -238,6 +246,61 @@ function FlowPipe({
   );
 }
 
+function BranchPipe({
+  direction,
+  active,
+  hasFlow,
+  topColor = '#fb923c',
+  bottomColor = '#f472b6',
+  dimmed
+}: {
+  direction: 'split' | 'merge';
+  active: boolean;
+  hasFlow: boolean;
+  topColor?: string;
+  bottomColor?: string;
+  dimmed?: boolean;
+}) {
+  const isSplit = direction === 'split';
+  const pathTop = isSplit
+    ? 'M 2 56 C 18 56, 18 22, 36 22'
+    : 'M 2 22 C 20 22, 20 56, 36 56';
+  const pathBottom = isSplit
+    ? 'M 2 56 C 18 56, 18 90, 36 90'
+    : 'M 2 90 C 20 90, 20 56, 36 56';
+  const strokeOpacity = active ? 0.95 : hasFlow ? 0.6 : 0.3;
+
+  return (
+    <div
+      className={`p2p-branch-pipe ${active ? 'is-active' : hasFlow ? 'is-ready' : 'is-quiet'} ${dimmed ? 'is-dimmed' : ''}`}
+      aria-hidden="true"
+    >
+      <svg viewBox="0 0 38 112" width="34" height="112" fill="none">
+        <path d={pathTop} stroke="rgba(148,163,184,0.18)" strokeWidth="4" strokeLinecap="round" />
+        <path d={pathBottom} stroke="rgba(148,163,184,0.18)" strokeWidth="4" strokeLinecap="round" />
+        <path
+          d={pathTop}
+          stroke={topColor}
+          strokeOpacity={strokeOpacity}
+          strokeWidth={active ? '2.6' : '2'}
+          strokeLinecap="round"
+          strokeDasharray={active || hasFlow ? '6 6' : undefined}
+          className={active ? 'p2p-svg-dash-fast' : hasFlow ? 'p2p-svg-dash-slow' : ''}
+        />
+        <path
+          d={pathBottom}
+          stroke={bottomColor}
+          strokeOpacity={strokeOpacity}
+          strokeWidth={active ? '2.6' : '2'}
+          strokeLinecap="round"
+          strokeDasharray={active || hasFlow ? '6 6' : undefined}
+          className={active ? 'p2p-svg-dash-fast' : hasFlow ? 'p2p-svg-dash-slow' : ''}
+        />
+      </svg>
+    </div>
+  );
+}
+
 function PoolCapsule({
   pool,
   highlighted,
@@ -249,21 +312,28 @@ function PoolCapsule({
   dimmed: boolean;
   onOpen: (pool: PoolBucket) => void;
 }) {
-  const fillPct = pool.count === 0 ? 8 : Math.min(100, Math.max(18, Math.round(Math.log10(pool.count + 1) * 38)));
+  const fillPct = pool.count === 0 ? 0 : Math.min(92, Math.max(24, Math.round(Math.log10(pool.count + 1) * 52)));
   return (
     <button
       type="button"
       className={`p2p-pool ${pool.count > 0 ? 'has-items' : 'is-empty'} ${highlighted ? 'is-highlighted' : ''} ${dimmed ? 'is-dimmed' : ''}`}
       style={{ ['--pool-color' as string]: pool.accent }}
       onClick={() => onOpen(pool)}
-      title={`Bấm xem danh sách bài trong ${pool.label}`}
+      title={pool.count > 0 ? `Bấm xem ${pool.count} bài trong ${pool.label}` : (pool.emptyNote || `${pool.label} đang trống`)}
     >
       <div className="p2p-pool-tank">
-        <div className="p2p-pool-liquid" style={{ height: `${fillPct}%` }} />
+        <span className="p2p-pool-glass-shine" aria-hidden="true" />
+        {pool.count > 0 && (
+          <div className="p2p-pool-liquid" style={{ height: `${fillPct}%` }}>
+            <span className="p2p-pool-meniscus" />
+          </div>
+        )}
         <span className="p2p-pool-count">{pool.count}</span>
       </div>
       <div className="p2p-pool-name">{pool.shortLabel}</div>
-      <div className="p2p-pool-hint">Hồ đệm</div>
+      <div className={`p2p-pool-hint ${pool.count > 0 ? 'is-filled' : ''}`}>
+        {pool.count > 0 ? `${pool.count} bài` : 'Trống'}
+      </div>
     </button>
   );
 }
@@ -296,6 +366,7 @@ function AgentStation({
       style={{ ['--agent-color' as string]: agent.color }}
       onClick={() => onSelect(agent.id)}
     >
+      <div className="p2p-station-accent" aria-hidden="true" />
       {agent.isWorking && <div className="p2p-station-laser" />}
       {isPebble && agent.isWorking && (
         <span className="p2p-pebble-plane" aria-hidden="true">✈</span>
@@ -305,7 +376,7 @@ function AgentStation({
         <AgentMascot
           variant={agent.mascot}
           color={agent.color}
-          size={compact ? 36 : 44}
+          size={compact ? 38 : 44}
           working={agent.isWorking}
           withLaptop={agent.isWorking && !isPebble}
         />
@@ -343,7 +414,7 @@ function AgentStation({
           </div>
         ) : (
           <div className="p2p-station-idle-box">
-            <span className="p2p-idle-pill">Chờ bốc từ hồ</span>
+            <span className="p2p-idle-pill">{agent.idleReason || 'Hồ trống · Đã xử lý hết'}</span>
           </div>
         )}
       </div>
@@ -520,11 +591,11 @@ export function M6FactoryPage(_props?: { config?: unknown }) {
       <section className="p2p-floor" aria-label="Dây chuyền Pool-to-Pool giữa các Agent">
         <div className="p2p-floor-head">
           <div className="p2p-floor-title">
-            <span className="p2p-floor-dot" />
-            <span>Dây chuyền Pool-to-Pool trực tiếp</span>
+            <span className={`p2p-floor-dot is-${board?.flowStatus?.mode || 'idle'}`} />
+            <span>{board?.flowStatus?.headline || 'Dây chuyền Pool-to-Pool trực tiếp'}</span>
           </div>
           <span className="p2p-floor-tip">
-            Bấm vào <strong>Hồ đệm</strong> để xem danh sách bài · Bấm vào <strong>Agent</strong> để soi đường vào/ra
+            {board?.flowStatus?.detail || 'Bấm vào Hồ đệm để xem danh sách bài · Bấm vào Agent để soi đường vào/ra'}
           </span>
         </div>
 
@@ -567,10 +638,12 @@ export function M6FactoryPage(_props?: { config?: unknown }) {
             dimmed={isPoolDimmed(poolMedia)}
             onOpen={(p) => setOpenPoolId(p.id)}
           />
-          <FlowPipe
+          <BranchPipe
+            direction="split"
             active={creativeActive}
             hasFlow={poolMedia.count > 0}
-            accent="#f472b6"
+            topColor="#fb923c"
+            bottomColor="#f472b6"
             dimmed={Boolean(focusedAgentId && !['peach', 'berry'].includes(focusedAgentId))}
           />
 
@@ -600,11 +673,13 @@ export function M6FactoryPage(_props?: { config?: unknown }) {
               )}
             </div>
           </div>
-          <FlowPipe
+          <BranchPipe
+            direction="merge"
             active={Boolean(berry?.isWorking || mocha?.isWorking)}
             hasFlow={poolVisualQa.count > 0}
-            accent="#38bdf8"
-            dimmed={Boolean(focusedAgentId && !['berry', 'mocha'].includes(focusedAgentId))}
+            topColor="#fb923c"
+            bottomColor="#38bdf8"
+            dimmed={Boolean(focusedAgentId && !['peach', 'berry', 'mocha'].includes(focusedAgentId))}
           />
 
           {/* POOL 3: KIỂM ẢNH */}
@@ -695,25 +770,44 @@ export function M6FactoryPage(_props?: { config?: unknown }) {
           )}
         </div>
 
-        {/* FEEDBACK LOOP-BACK RAIL (BISCUIT -> BERRY) */}
-        <div className={`p2p-loopback ${reviseLoopCount > 0 ? 'has-loop' : ''}`}>
-          <span className="p2p-loop-arrow">↩</span>
-          <div className="p2p-loop-track">
-            {reviseLoopCount > 0 && <span className="p2p-loop-dot" />}
-          </div>
+        {/* CURVED GLOWING FEEDBACK LOOP-BACK PIPE (BISCUIT -> BERRY) */}
+        <div className={`p2p-loopback-wrap ${reviseLoopCount > 0 ? 'has-loop' : ''}`}>
+          <svg className="p2p-loopback-svg" viewBox="0 0 1000 54" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="p2pLoopGrad" x1="100%" y1="0%" x2="0%" y2="0%">
+                <stop offset="0%" stopColor="#facc15" stopOpacity="0.85" />
+                <stop offset="50%" stopColor="#fb923c" stopOpacity="0.9" />
+                <stop offset="100%" stopColor="#f472b6" stopOpacity="0.95" />
+              </linearGradient>
+            </defs>
+            <path
+              d="M 745 4 C 745 44, 720 44, 675 44 L 385 44 C 340 44, 315 44, 315 4"
+              fill="none"
+              stroke="rgba(250, 204, 21, 0.16)"
+              strokeWidth="5"
+              strokeLinecap="round"
+            />
+            <path
+              d="M 745 4 C 745 44, 720 44, 675 44 L 385 44 C 340 44, 315 44, 315 4"
+              fill="none"
+              stroke="url(#p2pLoopGrad)"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+              strokeDasharray="10 8"
+              className={reviseLoopCount > 0 ? 'p2p-loop-svg-flow' : ''}
+            />
+            <polygon points="315,2 309,12 321,12" fill="#f472b6" />
+          </svg>
           <button
             type="button"
             className="p2p-loop-pill"
             onClick={() => setOpenPoolId('pool_review')}
           >
+            <span className="p2p-loop-icon">↺</span>
             <span>Luồng hồi lưu chỉnh ảnh:</span>
-            <strong>{reviseLoopCount} bài</strong>
+            <strong>{reviseLoopCount} bài tạm giữ</strong>
             <span className="p2p-loop-dir">Biscuit → Berry</span>
           </button>
-          <div className="p2p-loop-track">
-            {reviseLoopCount > 0 && <span className="p2p-loop-dot d2" />}
-          </div>
-          <span className="p2p-loop-arrow">↺</span>
         </div>
       </section>
 

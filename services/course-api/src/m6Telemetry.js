@@ -454,38 +454,94 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
     }
   }
 
-  // 4) TO DO — Real unclaimed queue in creative_text_queue_cp257
+  // 4) TO DO — Real UNCLAIMED queue in creative_text_queue_cp257 (excludes historic claimed/captured archive)
   const todoCards = [];
   const cp257Dir = path.join(rootDir, 'creative_text_queue_cp257');
-  let cp257TotalCount = 0;
+  let cp257UnclaimedCount = 0;
+  let cp257HistoricalCount = 0;
+  const claimedStems = new Set();
+  const capturedStems = new Set();
+  try {
+    for (const n of fs.readdirSync(path.join(cp257Dir, 'claims'))) {
+      if (n.endsWith('.json')) claimedStems.add(n);
+    }
+  } catch {}
+  try {
+    for (const n of fs.readdirSync(path.join(cp257Dir, 'captures'))) {
+      if (n.endsWith('.json')) capturedStems.add(n);
+    }
+  } catch {}
+  const isCp257Unclaimed = (fileName) => {
+    const stem = fileName.replace(/\.json$/, '');
+    for (const c of claimedStems) { if (c.includes(stem)) return false; }
+    for (const c of capturedStems) { if (c.includes(stem)) return false; }
+    return true;
+  };
   try {
     if (fs.existsSync(cp257Dir)) {
-      cp257TotalCount = fs.readdirSync(cp257Dir).filter((n) => n.endsWith('.json')).length;
+      const allJson = fs.readdirSync(cp257Dir).filter((n) => n.endsWith('.json'));
+      cp257HistoricalCount = allJson.length;
+      const unclaimedFiles = allJson.filter(isCp257Unclaimed);
+      cp257UnclaimedCount = unclaimedFiles.length;
+      for (const name of unclaimedFiles.slice(-14).reverse()) {
+        const full = path.join(cp257Dir, name);
+        const h = extractHash(name);
+        if (!h || seenHashes.has(h)) continue;
+        const doc = readJsonSafe(full);
+        if (!doc) continue;
+        const title = cleanHeadline(doc.untrusted_title) || `Tin mới ${h.slice(0, 6).toUpperCase()}`;
+        seenHashes.add(h);
+        todoCards.push({
+          id: ticketCode(name),
+          hash: h,
+          title,
+          subtitle: 'Chờ Grape nhận viết bài',
+          tag: inferTag(title, doc.source_kind, 'todo'),
+          badge: 'Chờ viết',
+          column: 'todo',
+          agentId: null,
+          updatedAt: doc.created_at || new Date(statMtimeMs(full) || nowMs).toISOString()
+        });
+      }
     }
   } catch {
-    cp257TotalCount = 0;
+    cp257UnclaimedCount = 0;
   }
-  const cp257Files = listRecentFiles(cp257Dir, (n) => n.endsWith('.json'), 24);
-  for (const f of cp257Files) {
-    if (todoCards.length >= 12) break;
-    const h = extractHash(f.name);
-    if (!h || seenHashes.has(h)) continue;
-    const doc = readJsonSafe(f.full);
-    if (!doc) continue;
-    const title = cleanHeadline(doc.untrusted_title) || `Tin mới ${h.slice(0, 6).toUpperCase()}`;
-    seenHashes.add(h);
-    todoCards.push({
-      id: ticketCode(f.name),
-      hash: h,
-      title,
-      subtitle: 'Chờ trạm nhận bài',
-      tag: inferTag(title, doc.source_kind, 'todo'),
-      badge: 'Hàng chờ',
-      column: 'todo',
-      agentId: null,
-      updatedAt: doc.created_at || new Date(f.mtimeMs).toISOString()
-    });
-  }
+
+  // Read live parallel lanes status (freshness window: 15 min)
+  const m6bDir = path.join(rootDir, '..', 'm6b');
+  const parallelStatusPath = path.join(m6bDir, 'parallel_lanes_status.json');
+  const parallelStatus = readJsonSafe(parallelStatusPath);
+  const parallelFresh = Boolean(
+    parallelStatus &&
+    (nowMs - statMtimeMs(parallelStatusPath)) < 15 * 60 * 1000
+  );
+  const laneInfo = parallelFresh && parallelStatus?.lanes ? parallelStatus.lanes : {};
+
+  // Real pending media_inbox jobs (exact match to Berry's worker)
+  const mediaInboxDir = path.join(m6bDir, 'media_inbox');
+  const realPendingMediaItems = [];
+  try {
+    if (fs.existsSync(mediaInboxDir)) {
+      const mFiles = fs.readdirSync(mediaInboxDir).filter((n) => n.endsWith('.json')).sort();
+      for (const name of mFiles) {
+        const doc = readJsonSafe(path.join(mediaInboxDir, name));
+        if (!doc || !doc.request_id) continue;
+        const receipt = path.join(mediaInboxDir, 'requests', `${doc.request_id}.json`);
+        if (fs.existsSync(receipt)) continue;
+        const h = extractHash(doc.content_id || name);
+        const meta = h ? resolveMeta(h) : null;
+        realPendingMediaItems.push({
+          id: ticketCode(doc.content_id || name),
+          hash: h || name,
+          title: meta?.title || cleanHeadline(doc.title || doc.prompt || name),
+          subtitle: 'Đang chờ Berry dựng ảnh',
+          badge: 'Chờ ảnh',
+          tag: inferTag(meta?.title || name, meta?.sourceKind || '', 'pool')
+        });
+      }
+    }
+  } catch {}
 
   // 5) AGENTS ROSTER — HUMAN-FRIENDLY VIETNAMESE ROLES
   const procByAgent = new Map();
@@ -590,9 +646,30 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
     }
   }
 
-  const mediaPoolCount = Math.max(poolMediaItems.length, Math.max(0, p2Packets - s01OnDisk));
-  const visualQaPoolCount = Math.max(poolVisualQaItems.length, Math.max(0, s01OnDisk - p4Verified));
-  const reviewPoolCount = Math.max(poolReviewItems.length, p5MaterialRevise + Math.max(0, p4Verified - p5Reviewed));
+  const laneNoWork = (laneKey, markers) => {
+    const st = String(laneInfo[laneKey]?.last_status || '').toUpperCase();
+    return Boolean(st) && markers.some((m) => st.includes(m));
+  };
+
+  // True actionable pool counts (never inflated by historic processed archives)
+  const newsPoolCount = laneNoWork('p2_text', ['NO_PENDING', 'NO_DUE']) && cp257UnclaimedCount === 0
+    ? 0
+    : cp257UnclaimedCount;
+
+  const mediaPoolCount = laneNoWork('s01_image', ['NO_JOB', 'NO_DUE']) && realPendingMediaItems.length === 0
+    ? 0
+    : realPendingMediaItems.length;
+
+  const p4Candidates = poolVisualQaItems.filter((x) => !x.isRevise);
+  const visualQaPoolCount = laneNoWork('p4_visual', ['NO_NEW', 'NO_DUE', 'NO_CANDIDATE', 'NO_UNREVIEWED'])
+    ? 0
+    : p4Candidates.length;
+
+  const p5Candidates = poolReviewItems.filter((x) => !x.isRevise);
+  const reviewPoolCount = laneNoWork('p5_review', ['NO_P5', 'NO_DUE'])
+    ? 0
+    : p5Candidates.length;
+
   const publishPoolCount = Math.max(readyToPublish, p5Unpublished, poolPublishItems.length);
 
   const pools = [
@@ -600,11 +677,15 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
       id: 'pool_news',
       label: 'Hồ Tin Chờ',
       shortLabel: 'Tin chờ',
-      accent: '#94a3b8',
+      accent: '#a78bfa',
       fromAgent: null,
       toAgents: ['grape'],
-      count: Math.max(todoCards.length, cp257TotalCount),
-      items: todoCards.slice(0, 14)
+      count: newsPoolCount,
+      historicalCount: cp257HistoricalCount,
+      emptyNote: publishPoolCount >= 5
+        ? 'Kho chờ đăng đã đủ bài · Hệ thống đang giữ nhịp chờ tin RSS mới'
+        : 'Đang chờ nguồn tin mới nạp vào hồ',
+      items: newsPoolCount > 0 ? todoCards.slice(0, 14) : []
     },
     {
       id: 'pool_media',
@@ -614,7 +695,8 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
       fromAgent: 'grape',
       toAgents: ['peach', 'berry'],
       count: mediaPoolCount,
-      items: poolMediaItems
+      emptyNote: 'Chưa có bài mới từ Grape chuyển sang dựng ảnh',
+      items: mediaPoolCount > 0 ? realPendingMediaItems.slice(0, 14) : []
     },
     {
       id: 'pool_visual_qa',
@@ -624,18 +706,22 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
       fromAgent: 'berry',
       toAgents: ['mocha'],
       count: visualQaPoolCount,
-      items: poolVisualQaItems
+      emptyNote: 'Tất cả ảnh mới đã được Mocha kiểm xong',
+      items: visualQaPoolCount > 0 ? p4Candidates.slice(0, 14) : []
     },
     {
       id: 'pool_review',
-      label: 'Hồ Thẩm Định & Sửa',
+      label: 'Hồ Thẩm Định Cuối',
       shortLabel: 'Thẩm định',
       accent: '#facc15',
       fromAgent: 'mocha',
       toAgents: ['biscuit'],
       reviseCount: p5MaterialRevise,
       count: reviewPoolCount,
-      items: poolReviewItems.length > 0 ? poolReviewItems : reviewCards.slice(0, 12)
+      emptyNote: p5MaterialRevise > 0
+        ? `Không có bài mới đến hạn duyệt · ${p5MaterialRevise} bài cũ đang tạm giữ chỉnh ảnh`
+        : 'Tất cả bài đã được Biscuit thẩm định xong',
+      items: reviewPoolCount > 0 ? p5Candidates.slice(0, 14) : poolReviewItems.filter((x) => x.isRevise).slice(0, 12)
     },
     {
       id: 'pool_publish',
@@ -645,11 +731,38 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
       fromAgent: 'biscuit',
       toAgents: ['pebble'],
       count: publishPoolCount,
+      emptyNote: 'Chưa có bài đạt chuẩn chờ lên sóng',
       items: poolPublishItems
     }
   ];
 
-  // Attach active working card directly onto each agent for instant station rendering
+  // Build concise human-friendly floor flow status
+  const activePoolWork = newsPoolCount + mediaPoolCount + visualQaPoolCount + reviewPoolCount;
+  let flowMode = 'idle';
+  let flowHeadline = 'Các hồ xử lý đang trống · Chờ tin mới nạp vào';
+  let flowDetail = 'Dây chuyền song song đang sẵn sàng, có tin mới sẽ tự động chạy ngay.';
+  if (workingCount > 0) {
+    flowMode = 'active';
+    flowHeadline = `Đang vận hành trực tiếp ${workingCount}/${agents.length} trạm`;
+    flowDetail = publishPoolCount > 0
+      ? `Kho chờ đăng đang giữ sẵn ${publishPoolCount} bài đạt chuẩn.`
+      : 'Các trạm đang bốc bài song song từ các hồ đệm.';
+  } else if (publishPoolCount > 0 && activePoolWork === 0) {
+    flowMode = 'buffered';
+    flowHeadline = `Kho chờ đăng đang có sẵn ${publishPoolCount} bài · Các trạm sản xuất đã xử lý xong`;
+    flowDetail = 'Pebble sẽ đăng đều mỗi 30 phút (:00 / :30). Các trạm phía trước đang tạm nghỉ chờ nguồn tin mới.';
+  }
+
+  // Attach active working card + honest idle reason onto each agent
+  const idleReasonByAgent = {
+    grape: newsPoolCount > 0 ? `Sắp nhận ${newsPoolCount} tin chờ` : 'Hồ tin trống · Chờ tin mới',
+    peach: mediaPoolCount > 0 ? `Sắp bố cục ${mediaPoolCount} bài` : 'Hồ trống · Đã xử lý hết',
+    berry: mediaPoolCount > 0 ? `Sắp dựng ${mediaPoolCount} ảnh` : 'Hồ trống · Đã xử lý hết',
+    mocha: visualQaPoolCount > 0 ? `Sắp kiểm ${visualQaPoolCount} ảnh` : 'Hồ trống · Đã kiểm hết',
+    biscuit: reviewPoolCount > 0 ? `Sắp duyệt ${reviewPoolCount} bài` : 'Hồ trống · Đã duyệt hết',
+    pebble: publishPoolCount > 0 ? `Giữ sẵn ${publishPoolCount} bài chờ đăng` : 'Chưa có bài chờ đăng'
+  };
+
   const workingCardByAgent = new Map();
   for (const wc of workingCards) {
     if (wc.agentId && !workingCardByAgent.has(wc.agentId)) {
@@ -658,6 +771,7 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
   }
   const enrichedAgents = agents.map((ag) => ({
     ...ag,
+    idleReason: idleReasonByAgent[ag.id] || 'Đang nghỉ · Chờ lượt',
     activeCard: workingCardByAgent.get(ag.id) || null
   }));
 
@@ -694,6 +808,12 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
       agents: enrichedAgents,
       pools,
       reviseLoopCount: p5MaterialRevise,
+      flowStatus: {
+        mode: flowMode,
+        headline: flowHeadline,
+        detail: flowDetail,
+        parallelActive: parallelFresh
+      },
       columns: {
         todo: todoCards,
         working: workingCards,
@@ -701,9 +821,9 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
         done: doneCards
       },
       counts: {
-        todo: Math.max(todoCards.length, cp257TotalCount),
+        todo: newsPoolCount,
         working: workingCards.length,
-        review: Math.max(reviewCards.length, p5MaterialRevise),
+        review: reviewPoolCount,
         done: Math.max(doneCards.length, p5RiskSafe)
       },
       inFlight
