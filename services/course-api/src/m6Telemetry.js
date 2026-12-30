@@ -546,9 +546,120 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
   const p4Verified = Number(stageCounts.native_P4_pixel_evidence || 0);
   const p5Reviewed = Number(stageCounts.P5_independent_reviewer_capture_present || 0);
   const p5RiskSafe = Number(stageCounts.P5_risk_safe || 0);
+  const p5MaterialRevise = Number(stageCounts.P5_material_revise || 0);
   const p5Unpublished = Array.isArray(funnelRaw.new_P5_risk_safe_unpublished)
     ? funnelRaw.new_P5_risk_safe_unpublished.length
     : Number(funnelRaw.new_P5_risk_safe_unpublished || 0);
+
+  // 6) POOL-TO-POOL REAL QUEUE SNAPSHOTS BETWEEN AGENTS
+  const poolMediaItems = [];
+  const poolVisualQaItems = [];
+  const poolReviewItems = [];
+  const poolPublishItems = [];
+
+  for (const s of sourceSummaries) {
+    const h = extractHash(s.content_id);
+    if (!h) continue;
+    const meta = resolveMeta(h);
+    const baseItem = {
+      id: ticketCode(s.content_id),
+      hash: h,
+      title: meta.title,
+      tag: inferTag(meta.title, meta.sourceKind, 'pool')
+    };
+    if (s.p2_packet_present && !s.source_S01_on_disk && poolMediaItems.length < 14) {
+      poolMediaItems.push({ ...baseItem, subtitle: 'Đã xong nội dung · chờ dựng ảnh', badge: 'Chờ ảnh' });
+    } else if (s.p3_final_on_disk && !s.native_P4_pixel_evidence && poolVisualQaItems.length < 14) {
+      poolVisualQaItems.push({ ...baseItem, subtitle: 'Đã có ảnh · chờ kiểm tra sắc nét', badge: 'Chờ kiểm nét' });
+    } else if ((s.P5_material_revise || (s.native_P4_pixel_evidence && !s.P5_independent_reviewer_capture_present)) && poolReviewItems.length < 14) {
+      poolReviewItems.push({
+        ...baseItem,
+        subtitle: s.P5_material_revise ? 'Cần chỉnh lại ảnh theo góp ý' : 'Chờ thẩm định an toàn cuối',
+        badge: s.P5_material_revise ? 'Hồi lưu sửa ảnh' : 'Chờ thẩm định',
+        isRevise: Boolean(s.P5_material_revise)
+      });
+    } else if (s.P5_risk_safe && !s.published_verified && poolPublishItems.length < 10) {
+      poolPublishItems.push({ ...baseItem, subtitle: 'Đạt chuẩn · chờ mốc :00 / :30 để lên sóng', badge: 'Sẵn sàng đăng' });
+    }
+  }
+
+  // Merge any staged P2 review cards into poolMediaItems if still light
+  for (const rc of reviewCards) {
+    if (rc.agentId === 'peach' && poolMediaItems.length < 12 && !poolMediaItems.some((x) => x.hash === rc.hash)) {
+      poolMediaItems.push({ id: rc.id, hash: rc.hash, title: rc.title, subtitle: rc.subtitle, badge: rc.badge, tag: rc.tag });
+    }
+  }
+
+  const mediaPoolCount = Math.max(poolMediaItems.length, Math.max(0, p2Packets - s01OnDisk));
+  const visualQaPoolCount = Math.max(poolVisualQaItems.length, Math.max(0, s01OnDisk - p4Verified));
+  const reviewPoolCount = Math.max(poolReviewItems.length, p5MaterialRevise + Math.max(0, p4Verified - p5Reviewed));
+  const publishPoolCount = Math.max(readyToPublish, p5Unpublished, poolPublishItems.length);
+
+  const pools = [
+    {
+      id: 'pool_news',
+      label: 'Hồ Tin Chờ',
+      shortLabel: 'Tin chờ',
+      accent: '#94a3b8',
+      fromAgent: null,
+      toAgents: ['grape'],
+      count: Math.max(todoCards.length, cp257TotalCount),
+      items: todoCards.slice(0, 14)
+    },
+    {
+      id: 'pool_media',
+      label: 'Hồ Chờ Ảnh & Bố Cục',
+      shortLabel: 'Chờ ảnh',
+      accent: '#fb923c',
+      fromAgent: 'grape',
+      toAgents: ['peach', 'berry'],
+      count: mediaPoolCount,
+      items: poolMediaItems
+    },
+    {
+      id: 'pool_visual_qa',
+      label: 'Hồ Chờ Kiểm Ảnh',
+      shortLabel: 'Kiểm ảnh',
+      accent: '#38bdf8',
+      fromAgent: 'berry',
+      toAgents: ['mocha'],
+      count: visualQaPoolCount,
+      items: poolVisualQaItems
+    },
+    {
+      id: 'pool_review',
+      label: 'Hồ Thẩm Định & Sửa',
+      shortLabel: 'Thẩm định',
+      accent: '#facc15',
+      fromAgent: 'mocha',
+      toAgents: ['biscuit'],
+      reviseCount: p5MaterialRevise,
+      count: reviewPoolCount,
+      items: poolReviewItems.length > 0 ? poolReviewItems : reviewCards.slice(0, 12)
+    },
+    {
+      id: 'pool_publish',
+      label: 'Hồ Sẵn Sàng Lên Sóng',
+      shortLabel: 'Chờ đăng',
+      accent: '#818cf8',
+      fromAgent: 'biscuit',
+      toAgents: ['pebble'],
+      count: publishPoolCount,
+      items: poolPublishItems
+    }
+  ];
+
+  // Attach active working card directly onto each agent for instant station rendering
+  const workingCardByAgent = new Map();
+  for (const wc of workingCards) {
+    if (wc.agentId && !workingCardByAgent.has(wc.agentId)) {
+      workingCardByAgent.set(wc.agentId, wc);
+    }
+  }
+  const enrichedAgents = agents.map((ag) => ({
+    ...ag,
+    activeCard: workingCardByAgent.get(ag.id) || null
+  }));
 
   return {
     ok: true,
@@ -579,8 +690,10 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
     },
     liveBoard: {
       workingCount,
-      totalAgents: agents.length,
-      agents,
+      totalAgents: enrichedAgents.length,
+      agents: enrichedAgents,
+      pools,
+      reviseLoopCount: p5MaterialRevise,
       columns: {
         todo: todoCards,
         working: workingCards,
@@ -590,7 +703,7 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
       counts: {
         todo: Math.max(todoCards.length, cp257TotalCount),
         working: workingCards.length,
-        review: Math.max(reviewCards.length, Number(stageCounts.P5_material_revise || 0)),
+        review: Math.max(reviewCards.length, p5MaterialRevise),
         done: Math.max(doneCards.length, p5RiskSafe)
       },
       inFlight
