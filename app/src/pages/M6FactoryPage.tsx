@@ -37,6 +37,11 @@ interface BoardAgent {
   activityText: string;
   idleReason?: string;
   concurrentCount?: number;
+  skill?: string | null;
+  pinnedCount?: number;
+  pinnedTurns?: number;
+  pinnedCap?: number;
+  latestSessionUrl?: string | null;
   activeCard?: BoardCard | null;
 }
 
@@ -449,6 +454,34 @@ function AgentStation({
           </div>
         )}
       </div>
+
+      {agent.skill && (
+        <div className="p2p-station-skill-bar">
+          <span className="p2p-skill-tag">/{agent.skill}</span>
+          {agent.pinnedCount && agent.pinnedCount > 0 ? (
+            agent.latestSessionUrl ? (
+              <a
+                href={agent.latestSessionUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="p2p-pin-pill is-pinned"
+                onClick={(e) => e.stopPropagation()}
+                title={`Mở phiên Gemini đang ghim (${agent.pinnedCount} phiên · ${agent.pinnedTurns}/${agent.pinnedCap} lượt)`}
+              >
+                📌 {agent.pinnedCount} phiên · {agent.pinnedTurns}/{agent.pinnedCap} ↗
+              </a>
+            ) : (
+              <span className="p2p-pin-pill is-pinned">
+                📌 {agent.pinnedCount} phiên · {agent.pinnedTurns}/{agent.pinnedCap}
+              </span>
+            )
+          ) : (
+            <span className="p2p-pin-pill">
+              {agent.id === 'berry' || agent.id === 'mocha' ? '⚡ Media/Vision' : '📌 Sẵn sàng ghim'}
+            </span>
+          )}
+        </div>
+      )}
     </button>
   );
 }

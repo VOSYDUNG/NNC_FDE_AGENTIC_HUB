@@ -794,12 +794,59 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
       workingCardByAgent.set(wc.agentId, wc);
     }
   }
-  const enrichedAgents = agents.map((ag) => ({
-    ...ag,
-    concurrentCount: ag.id === 'grape' ? Math.max(ag.isWorking ? 1 : 0, grapeConcurrent) : (ag.isWorking ? 1 : 0),
-    idleReason: idleReasonByAgent[ag.id] || 'Đang nghỉ · Chờ lượt',
-    activeCard: workingCardByAgent.get(ag.id) || null
-  }));
+
+  // Read live rolling pinned Gemini sessions per agent
+  const pinnedRaw = readJsonSafe(path.join(m6bDir, 'pinned_sessions.json'))?.sessions || {};
+  const skillByAgent = {
+    grape: 'm6-grape',
+    peach: 'm6-peach',
+    berry: 'm6-berry',
+    mocha: 'm6-mocha',
+    biscuit: 'm6-biscuit'
+  };
+  const lanePrefixByAgent = {
+    grape: ['p2_text:', 'p2_text_2:'],
+    peach: ['p2_plan:'],
+    berry: ['s01_image:'],
+    mocha: ['p4_visual:'],
+    biscuit: ['p5_review:']
+  };
+  const pinnedByAgent = (agentId) => {
+    const prefixes = lanePrefixByAgent[agentId] || [];
+    const list = [];
+    for (const [k, v] of Object.entries(pinnedRaw)) {
+      if (!v || typeof v !== 'object') continue;
+      if (prefixes.some((pf) => k.startsWith(pf))) {
+        list.push({
+          key: k,
+          url: v.conversation_url || null,
+          turns: Number(v.turn_count || 0),
+          maxTurns: Number(v.max_turns || 15),
+          lastUsedAt: v.last_used_at || null
+        });
+      }
+    }
+    list.sort((a, b) => String(b.lastUsedAt || '').localeCompare(String(a.lastUsedAt || '')));
+    return list;
+  };
+
+  const enrichedAgents = agents.map((ag) => {
+    const sessions = pinnedByAgent(ag.id);
+    const totalTurns = sessions.reduce((acc, s) => acc + s.turns, 0);
+    const totalCap = sessions.reduce((acc, s) => acc + s.maxTurns, 0);
+    return {
+      ...ag,
+      skill: skillByAgent[ag.id] || null,
+      pinnedSessions: sessions,
+      pinnedCount: sessions.length,
+      pinnedTurns: totalTurns,
+      pinnedCap: totalCap,
+      latestSessionUrl: sessions[0]?.url || null,
+      concurrentCount: ag.id === 'grape' ? Math.max(ag.isWorking ? 1 : 0, grapeConcurrent) : (ag.isWorking ? 1 : 0),
+      idleReason: idleReasonByAgent[ag.id] || 'Đang nghỉ · Chờ lượt',
+      activeCard: workingCardByAgent.get(ag.id) || null
+    };
+  });
 
   return {
     ok: true,

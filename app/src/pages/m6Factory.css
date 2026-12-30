@@ -1266,3 +1266,51 @@
   0%, 80%, 100% { transform: scale(0.7); opacity: 0.4; }
   40% { transform: scale(1.15); opacity: 1; }
 }
+
+/* ---------- SKILL + PINNED SESSION FOOTER ON AGENT STATIONS ---------- */
+.p2p-station-skill-bar {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+}
+
+.p2p-skill-tag {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--agent-color, #a78bfa);
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid color-mix(in srgb, var(--agent-color, #a78bfa) 34%, transparent);
+  padding: 2px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.p2p-pin-pill {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: #94a3b8;
+  background: rgba(30, 41, 59, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  padding: 2px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.p2p-pin-pill.is-pinned {
+  color: #86efac;
+  background: rgba(20, 83, 45, 0.35);
+  border-color: rgba(74, 222, 128, 0.38);
+}
+
+a.p2p-pin-pill.is-pinned:hover {
+  color: #dcfce7;
+  border-color: rgba(74, 222, 128, 0.75);
+}
