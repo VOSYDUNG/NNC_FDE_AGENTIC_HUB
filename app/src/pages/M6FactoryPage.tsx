@@ -84,6 +84,21 @@ function formatDuration(totalSec: number): string {
   return hrs > 0 ? `${pad(hrs)}:${pad(mins)}:${pad(secs)}` : `${pad(mins)}:${pad(secs)}`;
 }
 
+function getNextSlotCountdown(): { slotLabel: string; remaining: string } {
+  const now = new Date();
+  const next = new Date(now);
+  const mins = now.getMinutes();
+  if (mins < 30) {
+    next.setMinutes(30, 0, 0);
+  } else {
+    next.setHours(now.getHours() + 1, 0, 0, 0);
+  }
+  const diffSec = Math.max(0, Math.floor((next.getTime() - now.getTime()) / 1000));
+  const hh = String(next.getHours()).padStart(2, '0');
+  const mm = String(next.getMinutes()).padStart(2, '0');
+  return { slotLabel: `${hh}:${mm}`, remaining: formatDuration(diffSec) };
+}
+
 function AgentMascot({
   variant,
   color,
@@ -97,18 +112,64 @@ function AgentMascot({
   working?: boolean;
   withLaptop?: boolean;
 }) {
+  const isZoe = variant === 'lead';
+  const isPebble = variant === 'publisher';
   return (
     <span
-      className={`m6b-mascot ${working ? 'is-working' : 'is-idle'}`}
+      className={`m6b-mascot ${working ? 'is-working' : 'is-idle'} ${isZoe ? 'is-zoe' : ''} ${isPebble ? 'is-pebble' : ''}`}
       style={{ width: size, height: size, ['--mascot-color' as string]: color }}
       aria-hidden="true"
     >
       {working && <span className="m6b-mascot-sonar" />}
+      {isZoe && <span className={`m6b-zoe-radar ${working ? 'is-fast' : ''}`} />}
+      {isPebble && <span className={`m6b-pebble-ring ${working ? 'is-launching' : ''}`} />}
       <svg viewBox="0 0 44 44" width={size} height={size} className="m6b-mascot-svg">
         <ellipse cx="22" cy="39" rx="11" ry="2.6" fill="rgba(0,0,0,0.45)" />
 
-        {variant === 'lead' && (
-          <path d="M14 12 L17 6 L22 10 L27 6 L30 12 Z" fill="#facc15" stroke="#fde68a" strokeWidth="1" />
+        {isZoe && (
+          <g className="m6b-zoe-crown">
+            <path d="M14 12 L17 5.5 L22 9.5 L27 5.5 L30 12 Z" fill="#facc15" stroke="#fde68a" strokeWidth="1" />
+            <circle cx="17" cy="5.5" r="1.1" fill="#fef08a" />
+            <circle cx="27" cy="5.5" r="1.1" fill="#fef08a" />
+            {working && (
+              <>
+                <circle cx="7.5" cy="14" r="1.4" fill="#34d399" className="m6b-zoe-spark s1" />
+                <circle cx="36.5" cy="13" r="1.5" fill="#facc15" className="m6b-zoe-spark s2" />
+                <path d="M33 27 L39.5 21" stroke="#fde68a" strokeWidth="1.8" strokeLinecap="round" className="m6b-zoe-baton" />
+                <circle cx="39.8" cy="20.6" r="1.6" fill="#34d399" className="m6b-zoe-baton" />
+              </>
+            )}
+          </g>
+        )}
+        {isPebble && (
+          <g className="m6b-pebble-antenna">
+            <line x1="22" y1="12" x2="22" y2="5.5" stroke="#a5b4fc" strokeWidth="2" strokeLinecap="round" />
+            <circle cx="22" cy="4.5" r="2.1" fill="#38bdf8" className="m6b-pebble-led" />
+            <path
+              d="M16.5 6.5 A6.5 6.5 0 0 1 27.5 6.5"
+              fill="none"
+              stroke="#38bdf8"
+              strokeWidth="1.3"
+              strokeLinecap="round"
+              className="m6b-pebble-arc a1"
+            />
+            <path
+              d="M13.5 4.2 A10 10 0 0 1 30.5 4.2"
+              fill="none"
+              stroke="#818cf8"
+              strokeWidth="1.1"
+              strokeLinecap="round"
+              className="m6b-pebble-arc a2"
+            />
+            {working && (
+              <path
+                d="M17 36.5 L22 42 L27 36.5 Z"
+                fill="#38bdf8"
+                opacity="0.85"
+                className="m6b-pebble-thruster"
+              />
+            )}
+          </g>
         )}
         {variant === 'writer' && (
           <g>
@@ -295,11 +356,14 @@ export function M6FactoryPage(_props?: { config?: unknown }) {
               const liveTimer = ag.isWorking && ag.elapsedSec !== undefined
                 ? formatDuration(ag.elapsedSec + tickDelta)
                 : null;
+              const isZoe = ag.id === 'zoe';
+              const isPebble = ag.id === 'pebble';
+              const nextSlot = isPebble ? getNextSlotCountdown() : null;
               return (
                 <button
                   key={ag.id}
                   type="button"
-                  className={`m6b-agent-row ${isSelected ? 'is-selected' : ''} ${ag.isWorking ? 'is-busy' : 'is-idle'}`}
+                  className={`m6b-agent-row ${isSelected ? 'is-selected' : ''} ${ag.isWorking ? 'is-busy' : 'is-idle'} ${isZoe ? 'is-zoe-row' : ''} ${isPebble ? 'is-pebble-row' : ''}`}
                   onClick={() => setSelectedAgentId(isSelected ? null : ag.id)}
                 >
                   <div className="m6b-agent-avatar-wrap">
@@ -310,9 +374,25 @@ export function M6FactoryPage(_props?: { config?: unknown }) {
                     <div className="m6b-agent-name-line">
                       <span className="m6b-agent-name">{ag.name}</span>
                       <span className="m6b-agent-engine">{ag.engine}</span>
+                      {isZoe && ag.isWorking && (
+                        <span className="m6b-zoe-eq" aria-hidden="true">
+                          <i /><i /><i /><i />
+                        </span>
+                      )}
                       {liveTimer && <span className="m6b-agent-timer">{liveTimer}</span>}
                     </div>
-                    <div className="m6b-agent-task">{ag.activityText}</div>
+                    <div className="m6b-agent-task">
+                      {isPebble && !ag.isWorking && nextSlot ? (
+                        <span className="m6b-pebble-standby">
+                          <span className="m6b-pebble-beacon" />
+                          Canh mốc {nextSlot.slotLabel} · {nextSlot.remaining}
+                        </span>
+                      ) : isPebble && ag.isWorking ? (
+                        <span className="m6b-pebble-live-txt">✦ Đang phát sóng đa kênh...</span>
+                      ) : (
+                        ag.activityText
+                      )}
+                    </div>
                   </div>
                 </button>
               );
@@ -451,13 +531,19 @@ export function M6FactoryPage(_props?: { config?: unknown }) {
                       list.map((card) => {
                         const ag = card.agentId ? agentMap.get(card.agentId) : null;
                         const isLive = Boolean(card.isLiveProcess);
+                        const isZoeCard = isLive && card.agentId === 'zoe';
+                        const isPebbleCard = isLive && card.agentId === 'pebble';
                         return (
                           <article
                             key={`${col.key}-${card.id}-${card.hash}`}
-                            className={`m6b-card ${isLive ? 'is-live-proc has-mascot' : ''}`}
+                            className={`m6b-card ${isLive ? 'is-live-proc has-mascot' : ''} ${isZoeCard ? 'is-zoe-card' : ''} ${isPebbleCard ? 'is-pebble-card' : ''}`}
                             onClick={() => setInspectCard(card)}
                           >
                             {isLive && <div className="m6b-card-laser" />}
+                            {isZoeCard && <div className="m6b-zoe-card-sweep" aria-hidden="true" />}
+                            {isPebbleCard && (
+                              <span className="m6b-pebble-plane" aria-hidden="true">✈</span>
+                            )}
                             <div className="m6b-card-top">
                               <span className="m6b-card-id">
                                 <span className="m6b-card-status-ico" style={{ color: col.accent }}>
