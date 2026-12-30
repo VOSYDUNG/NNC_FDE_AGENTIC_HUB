@@ -694,8 +694,12 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
     };
   });
 
-  // Count concurrent worker lanes per agent (e.g. Grape x2 parallel tabs)
-  const grapeConcurrent = liveProcs.filter((p) => p.agentId === 'grape').length;
+  // True actionable revise count: ONLY real pending revision jobs currently in Berry's media_inbox
+  // (never inflated by historic cumulative P5_material_revise archive records).
+  const activeReviseCount = realPendingMediaItems.filter((it) =>
+    String(it.hash || it.id || '').toUpperCase().includes('P5IMG') ||
+    String(it.subtitle || '').toLowerCase().includes('chỉnh')
+  ).length;
 
   const pools = [
     {
@@ -741,12 +745,12 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
       accent: '#facc15',
       fromAgent: 'mocha',
       toAgents: ['biscuit'],
-      reviseCount: p5MaterialRevise,
+      reviseCount: activeReviseCount,
       count: reviewPoolCount,
-      emptyNote: p5MaterialRevise > 0
-        ? `Không có bài mới đến hạn duyệt · ${p5MaterialRevise} bài cũ đang tạm giữ chỉnh ảnh`
+      emptyNote: activeReviseCount > 0
+        ? `${activeReviseCount} bài đang hồi lưu chờ Berry chỉnh ảnh`
         : 'Tất cả bài đã được Biscuit thẩm định xong',
-      items: reviewPoolCount > 0 ? p5Candidates.slice(0, 14) : poolReviewItems.filter((x) => x.isRevise).slice(0, 12)
+      items: reviewPoolCount > 0 ? p5Candidates.slice(0, 14) : []
     },
     {
       id: 'pool_publish',
@@ -842,7 +846,7 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
       pinnedTurns: totalTurns,
       pinnedCap: totalCap,
       latestSessionUrl: sessions[0]?.url || null,
-      concurrentCount: ag.id === 'grape' ? Math.max(ag.isWorking ? 1 : 0, grapeConcurrent) : (ag.isWorking ? 1 : 0),
+      concurrentCount: Math.max(ag.isWorking ? 1 : 0, liveProcs.filter((p) => p.agentId === ag.id).length),
       idleReason: idleReasonByAgent[ag.id] || 'Đang nghỉ · Chờ lượt',
       activeCard: workingCardByAgent.get(ag.id) || null
     };
@@ -880,7 +884,7 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
       totalAgents: enrichedAgents.length,
       agents: enrichedAgents,
       pools,
-      reviseLoopCount: p5MaterialRevise,
+      reviseLoopCount: activeReviseCount,
       pebbleSchedule: pebbleSchedule || null,
       flowStatus: {
         mode: flowMode,
