@@ -36,7 +36,18 @@ interface BoardAgent {
   currentTicketId: string | null;
   activityText: string;
   idleReason?: string;
+  concurrentCount?: number;
   activeCard?: BoardCard | null;
+}
+
+interface PebbleScheduleInfo {
+  poolDepth: number;
+  radarSignalCount: number;
+  radarHotCount: number;
+  paceLabel: string;
+  nextSlotAt: string | null;
+  nextSlotLabel: string | null;
+  nextReason: string;
 }
 
 interface PoolBucket {
@@ -67,6 +78,7 @@ interface M6TelemetryPayload {
     agents: BoardAgent[];
     pools?: PoolBucket[];
     reviseLoopCount?: number;
+    pebbleSchedule?: PebbleScheduleInfo | null;
     flowStatus?: {
       mode: 'active' | 'buffered' | 'idle';
       headline: string;
@@ -97,18 +109,30 @@ function formatDuration(totalSec: number): string {
   return hrs > 0 ? `${pad(hrs)}:${pad(mins)}:${pad(secs)}` : `${pad(mins)}:${pad(secs)}`;
 }
 
-function getNextSlotCountdown(): { slotLabel: string; remaining: string } {
-  const now = new Date();
-  const next = new Date(now);
-  if (now.getMinutes() < 30) {
-    next.setMinutes(30, 0, 0);
-  } else {
-    next.setHours(now.getHours() + 1, 0, 0, 0);
+function getDynamicPebbleCountdown(schedule?: PebbleScheduleInfo | null): {
+  slotLabel: string;
+  remaining: string;
+  reason: string;
+  isRadarHot: boolean;
+} {
+  if (schedule?.nextSlotAt && schedule.nextSlotLabel) {
+    const targetMs = Date.parse(schedule.nextSlotAt);
+    if (!Number.isNaN(targetMs)) {
+      const diffSec = Math.max(0, Math.floor((targetMs - Date.now()) / 1000));
+      return {
+        slotLabel: schedule.nextSlotLabel,
+        remaining: diffSec > 0 ? formatDuration(diffSec) : 'Sắp lên sóng',
+        reason: schedule.nextReason || schedule.paceLabel || 'Theo lịch Pool + Radar',
+        isRadarHot: (schedule.radarHotCount || 0) > 0
+      };
+    }
   }
-  const diffSec = Math.max(0, Math.floor((next.getTime() - now.getTime()) / 1000));
-  const hh = String(next.getHours()).padStart(2, '0');
-  const mm = String(next.getMinutes()).padStart(2, '0');
-  return { slotLabel: `${hh}:${mm}`, remaining: formatDuration(diffSec) };
+  return {
+    slotLabel: '--:--',
+    remaining: 'Đang tính lịch...',
+    reason: schedule?.paceLabel || 'Lịch động Pool + Radar',
+    isRadarHot: false
+  };
 }
 
 function AgentMascot({
@@ -344,7 +368,8 @@ function AgentStation({
   selected,
   dimmed,
   onSelect,
-  compact = false
+  compact = false,
+  pebbleSchedule = null
 }: {
   agent: BoardAgent;
   tickDelta: number;
@@ -352,12 +377,14 @@ function AgentStation({
   dimmed: boolean;
   onSelect: (id: string) => void;
   compact?: boolean;
+  pebbleSchedule?: PebbleScheduleInfo | null;
 }) {
   const isPebble = agent.id === 'pebble';
-  const nextSlot = isPebble ? getNextSlotCountdown() : null;
+  const nextSlot = isPebble ? getDynamicPebbleCountdown(pebbleSchedule) : null;
   const elapsedSec = agent.activeCard?.elapsedSec ?? agent.elapsedSec ?? 0;
   const liveTimer = agent.isWorking ? formatDuration(elapsedSec + tickDelta) : null;
   const cardTitle = agent.activeCard?.title;
+  const multiCount = agent.concurrentCount && agent.concurrentCount > 1 ? agent.concurrentCount : 0;
 
   return (
     <button
@@ -384,6 +411,7 @@ function AgentStation({
           <div className="p2p-station-name-row">
             <span className="p2p-station-name">{agent.name}</span>
             <span className={`p2p-station-dot ${agent.isWorking ? 'is-on' : ''}`} />
+            {multiCount > 1 && <span className="p2p-multi-badge">×{multiCount}</span>}
           </div>
           <span className="p2p-station-role">{agent.engine}</span>
         </div>
@@ -408,9 +436,12 @@ function AgentStation({
           <div className="p2p-pebble-standby-box">
             <div className="p2p-pebble-standby-line">
               <span className="p2p-pebble-beacon" />
-              <span>Canh mốc <strong>{nextSlot.slotLabel}</strong></span>
+              <span>Lịch động <strong>{nextSlot.slotLabel}</strong></span>
             </div>
             <div className="p2p-pebble-countdown">{nextSlot.remaining}</div>
+            <div className={`p2p-pebble-reason ${nextSlot.isRadarHot ? 'is-hot' : ''}`}>
+              {nextSlot.reason}
+            </div>
           </div>
         ) : (
           <div className="p2p-station-idle-box">
@@ -766,6 +797,7 @@ export function M6FactoryPage(_props?: { config?: unknown }) {
               selected={focusedAgentId === 'pebble'}
               dimmed={isAgentDimmed('pebble')}
               onSelect={toggleAgent}
+              pebbleSchedule={board?.pebbleSchedule || null}
             />
           )}
         </div>

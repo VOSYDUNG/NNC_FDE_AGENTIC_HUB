@@ -672,6 +672,31 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
 
   const publishPoolCount = Math.max(readyToPublish, p5Unpublished, poolPublishItems.length);
 
+  // Read Pebble's live dynamic Pool + Radar 24h schedule (replaces hardcoded :00/:30 timer)
+  const pebbleSchedulePath = path.join(m6bDir, 'pebble_schedule_live.json');
+  const pebbleSchedule = readJsonSafe(pebbleSchedulePath);
+  const scheduleByHash = new Map();
+  if (Array.isArray(pebbleSchedule?.schedule)) {
+    for (const s of pebbleSchedule.schedule) {
+      if (s?.hash) scheduleByHash.set(s.hash, s);
+    }
+  }
+  const enrichedPublishItems = poolPublishItems.map((it) => {
+    const sched = scheduleByHash.get(it.hash);
+    if (!sched) return it;
+    return {
+      ...it,
+      subtitle: `${sched.slotLabel} · ${sched.reason}`,
+      badge: sched.radarHot ? `Radar nóng · ${sched.slotLabel}` : `Dự kiến ${sched.slotLabel}`,
+      scheduledAt: sched.scheduledAt,
+      slotLabel: sched.slotLabel,
+      radarHot: Boolean(sched.radarHot)
+    };
+  });
+
+  // Count concurrent worker lanes per agent (e.g. Grape x2 parallel tabs)
+  const grapeConcurrent = liveProcs.filter((p) => p.agentId === 'grape').length;
+
   const pools = [
     {
       id: 'pool_news',
@@ -732,7 +757,7 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
       toAgents: ['pebble'],
       count: publishPoolCount,
       emptyNote: 'Chưa có bài đạt chuẩn chờ lên sóng',
-      items: poolPublishItems
+      items: enrichedPublishItems
     }
   ];
 
@@ -771,6 +796,7 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
   }
   const enrichedAgents = agents.map((ag) => ({
     ...ag,
+    concurrentCount: ag.id === 'grape' ? Math.max(ag.isWorking ? 1 : 0, grapeConcurrent) : (ag.isWorking ? 1 : 0),
     idleReason: idleReasonByAgent[ag.id] || 'Đang nghỉ · Chờ lượt',
     activeCard: workingCardByAgent.get(ag.id) || null
   }));
@@ -808,6 +834,7 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
       agents: enrichedAgents,
       pools,
       reviseLoopCount: p5MaterialRevise,
+      pebbleSchedule: pebbleSchedule || null,
       flowStatus: {
         mode: flowMode,
         headline: flowHeadline,
