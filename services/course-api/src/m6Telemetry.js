@@ -656,9 +656,57 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
     ? 0
     : cp257UnclaimedCount;
 
-  const mediaPoolCount = laneNoWork('s01_image', ['NO_JOB', 'NO_DUE']) && realPendingMediaItems.length === 0
+  // Include Peach's real pending intake queue (web_p2_cp259 -> web_p2_cp260) alongside
+  // Berry's media_inbox so pool_media never shows "0 · Trống" while Peach x2 is actively processing articles.
+  const peachAllIdle =
+    laneNoWork('p2_plan', ['NO_ELIGIBLE', 'NO_PENDING', 'NO_DUE']) &&
+    (!laneInfo.p2_plan_2 || laneNoWork('p2_plan_2', ['NO_ELIGIBLE', 'NO_PENDING', 'NO_DUE']));
+  const realPendingPeachItems = [];
+  if (!peachAllIdle) {
+    const cp259Dir = path.join(rootDir, 'web_p2_cp259');
+    const cp260Dir = path.join(rootDir, 'web_p2_cp260');
+    const nowMs = Date.now();
+    try {
+      const entries = fs.readdirSync(cp259Dir, { withFileTypes: true });
+      const freshPending = [];
+      for (const ent of entries) {
+        if (!ent.isDirectory() || !ent.name.startsWith('CP257-WEB-TEXT-')) continue;
+        const wid = ent.name;
+        const intakePath = path.join(cp259Dir, wid, 'p2_intake.web.json');
+        let st;
+        try { st = fs.statSync(intakePath); } catch { continue; }
+        if (nowMs - st.mtimeMs > 48 * 3600 * 1000) continue;
+        const outDir = path.join(cp260Dir, wid);
+        const done =
+          fs.existsSync(path.join(outDir, 'preproduction_p2_packet.json')) ||
+          fs.existsSync(path.join(outDir, 'P2_REVIEWER', 'native_web_p2_capture.json'));
+        if (done) continue;
+        freshPending.push({ wid, mtimeMs: st.mtimeMs, inProgress: fs.existsSync(outDir) });
+      }
+      freshPending.sort((a, b) => b.mtimeMs - a.mtimeMs);
+      for (const fp of freshPending) {
+        const h = extractHash(fp.wid);
+        const meta = h ? resolveMeta(h) : { title: fp.wid, sourceKind: 'web' };
+        realPendingPeachItems.push({
+          id: ticketCode(fp.wid),
+          hash: h || fp.wid,
+          title: meta.title || fp.wid,
+          subtitle: fp.inProgress ? 'Peach đang dựng kịch bản bố cục 4:5' : 'Chờ Peach dựng kịch bản bố cục 4:5',
+          badge: fp.inProgress ? 'Đang bố cục' : 'Chờ Peach',
+          tag: inferTag(meta.title || fp.wid, meta.sourceKind, 'pool')
+        });
+      }
+    } catch {
+      // ignore fs errors
+    }
+  }
+
+  const berryPendingCount = laneNoWork('s01_image', ['NO_JOB', 'NO_DUE']) && realPendingMediaItems.length === 0
     ? 0
     : realPendingMediaItems.length;
+  const peachPendingCount = realPendingPeachItems.length;
+  const combinedMediaItems = [...realPendingMediaItems, ...realPendingPeachItems];
+  const mediaPoolCount = berryPendingCount + peachPendingCount;
 
   const p4Candidates = poolVisualQaItems.filter((x) => !x.isRevise);
   const visualQaPoolCount = laneNoWork('p4_visual', ['NO_NEW', 'NO_DUE', 'NO_CANDIDATE', 'NO_UNREVIEWED'])
@@ -724,8 +772,10 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
       fromAgent: 'grape',
       toAgents: ['peach', 'berry'],
       count: mediaPoolCount,
-      emptyNote: 'Chưa có bài mới từ Grape chuyển sang dựng ảnh',
-      items: mediaPoolCount > 0 ? realPendingMediaItems.slice(0, 14) : []
+      peachPendingCount,
+      berryPendingCount,
+      emptyNote: 'Chưa có bài mới từ Grape chuyển sang dựng bố cục & ảnh',
+      items: mediaPoolCount > 0 ? combinedMediaItems.slice(0, 14) : []
     },
     {
       id: 'pool_visual_qa',
