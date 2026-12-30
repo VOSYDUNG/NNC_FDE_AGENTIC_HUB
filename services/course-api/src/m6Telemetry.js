@@ -123,13 +123,20 @@ function detectLiveProcesses() {
         taskTitle = (cmd.includes('cp327') || cmd.includes('cp329')) ? 'Nạp tin mới vào hàng chờ viết' : 'Biên tập & kiểm chứng bài viết';
         stageCode = 'BIÊN TẬP';
         actionText = (cmd.includes('cp327') || cmd.includes('cp329')) ? 'Đang nạp nguồn tin mới vào hàng chờ' : 'Đang viết và rà soát nội dung bài mới';
-      } else if (cmd.includes('cp261') || cmd.includes('cp335') || cmd.includes('gemini_worker') || cmd.includes('s01') || cmd.includes('media_')) {
+      } else if (cmd.includes('gemini_worker')) {
         station = 's01_media';
         agentId = 'berry';
         label = 'Xưởng hình ảnh';
         taskTitle = 'Tạo bộ hình ảnh minh họa';
         stageCode = 'HÌNH ẢNH';
         actionText = 'Đang dựng bộ ảnh minh họa cho bài viết';
+      } else if (cmd.includes('cp261') || cmd.includes('cp335')) {
+        station = 'supervisor';
+        agentId = 'zoe';
+        label = 'Điều phối dây chuyền';
+        taskTitle = 'Đồng bộ hàng đợi ảnh & nguồn';
+        stageCode = 'ĐIỀU PHỐI';
+        actionText = 'Đang đồng bộ trạng thái kho nguồn & ảnh';
       } else if (cmd.includes('cp260') || cmd.includes('cp259') || cmd.includes('web_p2')) {
         station = 'p2_plan';
         agentId = 'peach';
@@ -718,7 +725,15 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
     ? 0
     : p5Candidates.length;
 
-  const publishPoolCount = Math.max(readyToPublish, p5Unpublished, poolPublishItems.length);
+  const unpublishedIds = new Set(
+    Array.isArray(funnelRaw.new_P5_risk_safe_unpublished)
+      ? funnelRaw.new_P5_risk_safe_unpublished.map((x) => extractHash(String(x || ''))).filter(Boolean)
+      : []
+  );
+  const realPublishItems = unpublishedIds.size > 0
+    ? poolPublishItems.filter((it) => unpublishedIds.has(it.hash))
+    : poolPublishItems.slice(0, Math.max(readyToPublish, p5Unpublished));
+  const publishPoolCount = Math.max(readyToPublish, p5Unpublished);
 
   // Read Pebble's live dynamic Pool + Radar 24h schedule (replaces hardcoded :00/:30 timer)
   const pebbleSchedulePath = path.join(m6bDir, 'pebble_schedule_live.json');
@@ -729,7 +744,7 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
       if (s?.hash) scheduleByHash.set(s.hash, s);
     }
   }
-  const enrichedPublishItems = poolPublishItems.map((it) => {
+  const enrichedPublishItems = realPublishItems.map((it) => {
     const sched = scheduleByHash.get(it.hash);
     if (!sched) return it;
     return {
@@ -860,8 +875,8 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
   };
   const lanePrefixByAgent = {
     grape: ['p2_text:', 'p2_text_2:'],
-    peach: ['p2_plan:'],
-    berry: ['s01_image:'],
+    peach: ['p2_plan:', 'p2_plan_2:'],
+    berry: ['s01_image:', 's01_image_2:'],
     mocha: ['p4_visual:'],
     biscuit: ['p5_review:']
   };
