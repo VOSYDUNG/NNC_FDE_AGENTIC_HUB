@@ -93,6 +93,8 @@ function detectLiveProcesses() {
       const line = rawLine.trim();
       if (!line || !line.includes('uahay_')) continue;
       if (line.includes('ps -eo')) continue;
+      // Ignore persistent background infrastructure daemons so Zoe never duplicates
+      if (line.includes('uahay_gemini_browser_daemon') || line.includes('uahay_m6_parallel_lanes')) continue;
       const m = line.match(/^(\d+)\s+(\S+)\s+(.*)$/);
       if (!m) continue;
       const [, pidStr, etime, cmd] = m;
@@ -114,14 +116,14 @@ function detectLiveProcesses() {
         taskTitle = 'Giám sát dây chuyền tự động';
         stageCode = 'ĐIỀU PHỐI';
         actionText = 'Đang điều phối nhịp vận hành toàn sàn';
-      } else if (cmd.includes('cp258') || cmd.includes('cp327') || cmd.includes('cp257') || cmd.includes('editorial') || cmd.includes('text_runner')) {
+      } else if (cmd.includes('cp258') || cmd.includes('cp327') || cmd.includes('cp329') || cmd.includes('cp257') || cmd.includes('editorial') || cmd.includes('text_runner')) {
         station = 'text_qa';
         agentId = 'grape';
         label = 'Biên tập nội dung';
-        taskTitle = cmd.includes('cp327') ? 'Quét & chọn lọc tin mới' : 'Biên tập & kiểm chứng bài viết';
+        taskTitle = (cmd.includes('cp327') || cmd.includes('cp329')) ? 'Nạp tin mới vào hàng chờ viết' : 'Biên tập & kiểm chứng bài viết';
         stageCode = 'BIÊN TẬP';
-        actionText = cmd.includes('cp327') ? 'Đang nạp và chọn lọc nguồn tin mới' : 'Đang viết và rà soát nội dung bài mới';
-      } else if (cmd.includes('cp261') || cmd.includes('gemini_worker') || cmd.includes('s01') || cmd.includes('media_')) {
+        actionText = (cmd.includes('cp327') || cmd.includes('cp329')) ? 'Đang nạp nguồn tin mới vào hàng chờ' : 'Đang viết và rà soát nội dung bài mới';
+      } else if (cmd.includes('cp261') || cmd.includes('cp335') || cmd.includes('gemini_worker') || cmd.includes('s01') || cmd.includes('media_')) {
         station = 's01_media';
         agentId = 'berry';
         label = 'Xưởng hình ảnh';
@@ -135,13 +137,13 @@ function detectLiveProcesses() {
         taskTitle = 'Dựng kịch bản & bố cục hình ảnh';
         stageCode = 'KỊCH BẢN';
         actionText = 'Đang dựng kịch bản chi tiết cho bài viết';
-      } else if (cmd.includes('cp263') || cmd.includes('p3_pixels') || cmd.includes('native_visual') || cmd.includes('p4')) {
+      } else if (cmd.includes('cp263') || cmd.includes('cp266') || cmd.includes('p3_pixels') || cmd.includes('native_visual') || cmd.includes('p4')) {
         station = 'p4_pixel';
         agentId = 'mocha';
         label = 'Kiểm tra ảnh';
-        taskTitle = 'Kiểm tra độ sắc nét & bố cục ảnh';
+        taskTitle = cmd.includes('cp266') ? 'Đọc lại kết quả kiểm ảnh' : 'Kiểm tra độ sắc nét & bố cục ảnh';
         stageCode = 'KIỂM ẢNH';
-        actionText = 'Đang kiểm tra chất lượng và độ nét hình ảnh';
+        actionText = cmd.includes('cp266') ? 'Đang đối chiếu kết quả kiểm ảnh đã gửi' : 'Đang kiểm tra chất lượng và độ nét hình ảnh';
       } else if (cmd.includes('cp265') || cmd.includes('cp335') || cmd.includes('cp337') || cmd.includes('p5') || cmd.includes('dossier') || cmd.includes('reviewer')) {
         station = 'p5_review';
         agentId = 'biscuit';
@@ -327,14 +329,47 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
     }
   }
 
+  // Helper: infer the most recently active real article hash for a live stage worker
+  function inferActiveWorkHash(agentId) {
+    const dirMap = {
+      grape: path.join(rootDir, 'creative_text_queue_cp257'),
+      peach: path.join(rootDir, 'web_p2_cp260'),
+      berry: path.join(rootDir, 'media_inbox'),
+      mocha: path.join(rootDir, '..', '..', 'production'),
+      biscuit: path.join(rootDir, 'native_web_p5_review_cp291')
+    };
+    const dir = dirMap[agentId];
+    if (!dir) return null;
+    try {
+      const entries = fs.readdirSync(dir, { withFileTypes: true });
+      let best = null;
+      for (const e of entries) {
+        const h = extractHash(e.name);
+        if (!h || !/^[a-f0-9]{8,}$/i.test(h)) continue;
+        const full = path.join(dir, e.name);
+        let mtimeMs = 0;
+        try { mtimeMs = fs.statSync(full).mtimeMs; } catch { continue; }
+        if (nowMs - mtimeMs > 30 * 60 * 1000) continue; // only genuinely recent activity (<=30m)
+        if (!best || mtimeMs > best.mtimeMs) best = { h, mtimeMs };
+      }
+      return best ? best.h : null;
+    } catch {
+      return null;
+    }
+  }
+
   // 2) WORKING — STRICTLY 100% REAL RUNNING TASKS ONLY (HUMAN-FRIENDLY LABELS)
   const workingCards = [];
+  const seenAgentCards = new Set();
   for (const p of liveProcs) {
-    const meta = p.workHash ? resolveMeta(p.workHash) : null;
-    if (p.workHash) seenHashes.add(p.workHash);
+    if (seenAgentCards.has(p.agentId)) continue;
+    seenAgentCards.add(p.agentId);
+    const activeHash = p.workHash || (p.agentId !== 'zoe' ? inferActiveWorkHash(p.agentId) : null);
+    const meta = activeHash ? resolveMeta(activeHash) : null;
+    if (activeHash) seenHashes.add(activeHash);
     workingCards.push({
-      id: p.workHash ? ticketCode(p.workHash) : p.stageCode,
-      hash: p.workHash || `task-${p.pid}`,
+      id: activeHash ? ticketCode(activeHash) : p.stageCode,
+      hash: activeHash || `task-${p.pid}`,
       title: meta ? meta.title : p.taskTitle,
       subtitle: p.actionText,
       tag: inferTag(meta?.title || p.label, meta?.sourceKind || '', 'live_proc'),
