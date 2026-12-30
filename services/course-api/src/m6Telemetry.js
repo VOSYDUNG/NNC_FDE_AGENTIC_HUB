@@ -331,6 +331,32 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
 
   // Helper: infer the most recently active real article hash for a live stage worker
   function inferActiveWorkHash(agentId) {
+    if (agentId === 'mocha' || agentId === 'biscuit') {
+      const prodDir = path.join(rootDir, '..', '..', 'production');
+      try {
+        const dirs = fs.readdirSync(prodDir, { withFileTypes: true });
+        let best = null;
+        for (const d of dirs) {
+          if (!d.isDirectory()) continue;
+          const h = extractHash(d.name);
+          if (!h || !/^[a-f0-9]{8,}$/i.test(h)) continue;
+          const qcDir = path.join(prodDir, d.name, 'qc');
+          let newest = 0;
+          try { newest = Math.max(newest, fs.statSync(path.join(prodDir, d.name)).mtimeMs); } catch {}
+          try {
+            if (fs.existsSync(qcDir)) {
+              for (const f of fs.readdirSync(qcDir)) {
+                try { newest = Math.max(newest, fs.statSync(path.join(qcDir, f)).mtimeMs); } catch {}
+              }
+            }
+          } catch {}
+          if (newest > 0 && nowMs - newest <= 45 * 60 * 1000) {
+            if (!best || newest > best.mtimeMs) best = { h, mtimeMs: newest };
+          }
+        }
+        if (best) return best.h;
+      } catch {}
+    }
     const dirMap = {
       grape: path.join(rootDir, 'creative_text_queue_cp257'),
       peach: path.join(rootDir, 'web_p2_cp260'),
@@ -349,7 +375,7 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
         const full = path.join(dir, e.name);
         let mtimeMs = 0;
         try { mtimeMs = fs.statSync(full).mtimeMs; } catch { continue; }
-        if (nowMs - mtimeMs > 30 * 60 * 1000) continue; // only genuinely recent activity (<=30m)
+        if (nowMs - mtimeMs > 45 * 60 * 1000) continue;
         if (!best || mtimeMs > best.mtimeMs) best = { h, mtimeMs };
       }
       return best ? best.h : null;
@@ -477,13 +503,18 @@ export function buildM6Telemetry(rootDir = process.env.M6_RUNTIME_DIR || DEFAULT
     { id: 'pebble', name: 'Pebble', role: 'Đăng đa kênh', engine: 'FB · IG', station: 'publish_hub', mascot: 'shipper', color: '#818cf8' }
   ];
 
+  const nonZoeRunningCount = Array.from(procByAgent.keys()).filter((id) => id !== 'zoe').length;
+
   const agents = agentSpecs.map((spec) => {
     const proc = procByAgent.get(spec.id) || null;
-    const isWorking = Boolean(proc);
+    const zoeCoordinatingParallel = spec.id === 'zoe' && !proc && nonZoeRunningCount > 0;
+    const isWorking = Boolean(proc) || zoeCoordinatingParallel;
     const state = isWorking ? (spec.station === 'p5_review' ? 'reviewing' : 'working') : 'idle';
     let activityText = 'Đang nghỉ · Chờ lượt';
     if (proc) {
       activityText = proc.actionText;
+    } else if (zoeCoordinatingParallel) {
+      activityText = `Đang điều phối ${nonZoeRunningCount} luồng song song`;
     } else if (spec.id === 'pebble' && publishedToday > 0) {
       activityText = `Nghỉ · Đã đăng ${publishedToday} bài (24h)`;
     }

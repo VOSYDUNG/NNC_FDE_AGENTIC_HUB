@@ -161,7 +161,15 @@
 }
 
 .m6b-agent-row.is-idle {
-  opacity: 0.62;
+  opacity: 0.72;
+}
+
+.m6b-roster-list {
+  gap: 4px;
+}
+
+.m6b-agent-row {
+  padding: 6px 8px;
 }
 
 .m6b-agent-row.is-idle:hover {

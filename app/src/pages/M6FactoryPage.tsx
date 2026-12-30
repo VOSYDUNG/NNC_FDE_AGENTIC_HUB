@@ -113,7 +113,7 @@ function AgentMascot({
   withLaptop?: boolean;
 }) {
   const isZoe = variant === 'lead';
-  const isPebble = variant === 'publisher';
+  const isPebble = variant === 'shipper' || variant === 'publisher';
   return (
     <span
       className={`m6b-mascot ${working ? 'is-working' : 'is-idle'} ${isZoe ? 'is-zoe' : ''} ${isPebble ? 'is-pebble' : ''}`}
